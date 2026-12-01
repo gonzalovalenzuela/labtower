@@ -232,6 +232,13 @@ labtower-health
   | Tareas, IP de invitados (agente) | `/cluster/tasks`, `/nodes/<n>/qemu/<id>/agent/*` | `Sys.Audit` / `VM.Monitor` (o `VM.GuestAgent.Audit` en PVE 9) |
 
   Todas son de **solo lectura**; LabTower no hace ninguna escritura en Proxmox. Los *pendientes de actualización* (`apt/update`) no se consultan porque exigen `Sys.Modify`. La tabla refleja la documentación de Proxmox VE; si una función muestra «sin permiso» en el panel, revisa que el privilegio esté asignado también **al token** (con separación de privilegios, los permisos del usuario no se heredan).
+- **Proxmox Backup Server (PBS):** con *Agregar cluster o PBS* y el tipo *Proxmox Backup Server* se agrega un PBS como entrada propia (puerto 8007, mismo flujo de huella del certificado, pausar, editar y borrar). Su vista muestra:
+  - **Servidor:** CPU, memoria, disco del sistema, tiempo encendido, carga, kernel y actualizaciones pendientes.
+  - **Datastores:** uso, espacio libre, deduplicación (del último GC) y la fecha estimada en que se llena según PBS.
+  - **Trabajos:** GC, verificación, poda y sincronización, con su último resultado y la próxima ejecución.
+  - **Grupos de respaldo:** por VM, CT o equipo, el último respaldo, cuántos snapshots hay, el tamaño del último y su verificación (incluye namespaces). Si el ID de una VM/CT es único entre los clusters, se muestra su nombre. Se filtran con el cuadro *Filtrar*.
+
+  Avisos en el Resumen y en la línea de tiempo: datastore al 80 % (crítico al 90 %), trabajo con error en su última ejecución, snapshots con la verificación fallida y PBS sin conexión. La regla de alerta *Uso de datastore PBS* sirve para otros umbrales. El estado, los datastores y los trabajos se leen cada minuto (`PVE_PBS_EVERY`), los grupos cada 10 min (`PVE_PBS_GROUPS_EVERY`) y las actualizaciones cada hora. Crea en PBS un token de API (*Configuration → Access Control → API Token*) y dale el rol **Audit** sobre `/` al token y a su usuario. Solo lectura: LabTower no cambia nada en PBS.
 - **VM y contenedores en Net Monitor:** se lee la MAC de cada VM/CT (configuración) y su IP (fija del contenedor, agente de invitado en las VM, interfaz del contenedor) cada 5 min. El nombre de cada VM/CT lleva a su detalle en Net Monitor.
 
 ### NAS Monitor

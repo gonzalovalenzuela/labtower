@@ -159,7 +159,7 @@ def pi_detail_cached(full):
 #     evaluates them on every refresh and the ones that hold show in the attention panel. Stored whole in rules.json.
 RULES_FILE = DATA_DIR / "rules.json"
 RULE_METRICS = ("pi_temp", "pi_cpu", "pi_mem", "pi_disk", "ups_charge", "ups_load", "ups_temp", "ups_runtime", "nas_cpu", "nas_mem", "nas_vol",
-                "nas_temp", "pve_cpu", "pve_ram", "dns_pct", "wan_rtt", "wan_loss")
+                "nas_temp", "pve_cpu", "pve_ram", "pve_pbs", "dns_pct", "wan_rtt", "wan_loss")
 RULES_MAX = 40
 _rules_lock = threading.Lock()
 

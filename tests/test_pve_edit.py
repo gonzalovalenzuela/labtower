@@ -84,8 +84,8 @@ class Page(unittest.TestCase):
     def setUp(self): self.js = (ROOT / "proxmox-monitor/static/app.js").read_text()
 
     def test_edit_button_and_form(self):
-        for k in ('data-on-click="openEditCluster"', "function openEditCluster(id)", "openEditCluster,", "token_value:tval,fingerprint:pendingFp.fp,...(editingId?{id:editingId}:{})",
-                  "'api/clusters'+(edit?'/'+encodeURIComponent(edit):'')"):
+        for k in ('data-on-click="openEditCluster"', "function openEditCluster(id)", "openEditCluster,", "token_value:tval,fingerprint:pendingFp.fp,kind:formKind,...(editingId?{id:editingId}:{})",
+                  "(formKind==='pbs'?'api/pbs':'api/clusters')+(edit?'/'+encodeURIComponent(edit):'')"):
             self.assertIn(k, self.js, k)
         for k in ("editClusterTitle:", "editCluster:", "tokenKeep:", "clusterSaved:"): self.assertEqual(self.js.count(k), 2, k)
 

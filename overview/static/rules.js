@@ -6,7 +6,7 @@
     pi_temp: ['pi', '°C', 'Temperatura del servidor', 'Server temperature'], pi_cpu: ['pi', '%', 'CPU del servidor', 'Server CPU'], pi_mem: ['pi', '%', 'Memoria del servidor', 'Server memory'], pi_disk: ['pi', '%', 'Disco del servidor', 'Server disk'],
     ups_charge: ['ups', '%', 'Batería del UPS', 'UPS battery'], ups_load: ['ups', '%', 'Carga del UPS', 'UPS load'], ups_temp: ['ups', '°C', 'Temperatura del UPS', 'UPS temperature'], ups_runtime: ['ups', 'min', 'Autonomía del UPS', 'UPS runtime'],
     nas_cpu: ['nas', '%', 'CPU del NAS', 'NAS CPU'], nas_mem: ['nas', '%', 'Memoria del NAS', 'NAS memory'], nas_vol: ['nas', '%', 'Volumen más lleno del NAS', 'NAS fullest volume'], nas_temp: ['nas', '°C', 'Temperatura del NAS', 'NAS temperature'],
-    pve_cpu: ['pve', '%', 'CPU de nodo Proxmox', 'Proxmox node CPU'], pve_ram: ['pve', '%', 'Memoria de nodo Proxmox', 'Proxmox node memory'],
+    pve_cpu: ['pve', '%', 'CPU de nodo Proxmox', 'Proxmox node CPU'], pve_ram: ['pve', '%', 'Memoria de nodo Proxmox', 'Proxmox node memory'], pve_pbs: ['pve', '%', 'Uso de datastore PBS', 'PBS datastore usage'],
     dns_pct: ['dns', '%', 'DNS bloqueado', 'DNS blocked'], wan_rtt: ['wan', 'ms', 'Latencia a internet', 'Internet latency'], wan_loss: ['wan', '%', 'Pérdida a internet', 'Internet loss']
   };
   const HREF = {pi: '', ups: '/nut/', nas: '/nas/', pve: '/pve/', dns: '/dns/', wan: '/wan/'};
@@ -39,6 +39,7 @@
     ((ok('pve') || {}).clusters || []).filter(c => !c.paused).forEach(c => (((c.snap || {}).data || {}).nodes || []).filter(x => x.status === 'online').forEach(x => {
       const w = c.name + '/' + (x.node || x.name); if (x.cpu != null) add('pve_cpu', w, x.cpu * 100); if (x.maxmem) add('pve_ram', w, (x.mem || 0) / x.maxmem * 100);
     }));
+    ((ok('pve') || {}).pbs || []).filter(p => !p.paused).forEach(p => ((p.snap || {}).datastores || []).forEach(d => add('pve_pbs', p.name + '/' + d.store, d.pct)));
     ((ok('dns') || {}).servers || []).filter(n => !n.paused).forEach(n => { const d = (n.snap || {}).data; if (d) add('dns_pct', n.name, d.pct); });
     const w = (ok('wan') || {}).snap; if (w) { add('wan_rtt', '', w.rtt); add('wan_loss', '', w.loss); }
     return out;

@@ -79,6 +79,7 @@ DATA_FILES=(
   "data/net-monitor/aps.json|$DATA_DIR/net-monitor/aps.json"
   "data/net-monitor/macs.json|$DATA_DIR/net-monitor/macs.json"
   "data/proxmox-monitor/clusters.json|$DATA_DIR/proxmox-monitor/clusters.json"
+  "data/proxmox-monitor/pbs.json|$DATA_DIR/proxmox-monitor/pbs.json"
   "data/nas-monitor/nas.json|$DATA_DIR/nas-monitor/nas.json"
   "data/nas-monitor/smart.json|$DATA_DIR/nas-monitor/smart.json"
   "data/dns-monitor/dns.json|$DATA_DIR/dns-monitor/dns.json"
@@ -287,7 +288,7 @@ as_owner() {  # <user> cmd…
 }
 is_secret() {
   case "$1" in
-    *users.json|*sessions.json|*config.json|*clusters.json|*nas.json|*dns.json|*vpn.json|*uptime.json|*servers.json|*upsd.users|*upsmon.conf) return 0;;
+    *users.json|*sessions.json|*config.json|*clusters.json|*pbs.json|*nas.json|*dns.json|*vpn.json|*uptime.json|*servers.json|*upsd.users|*upsmon.conf) return 0;;
   esac
   return 1
 }

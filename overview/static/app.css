@@ -270,3 +270,4 @@ body.kiosk .topbar{display:none}
 .only-prob .grid .card[data-sev=ok]{display:none}
 .pc-footer{margin-top:auto;padding:14px 20px;text-align:center;font-size:11px;color:var(--text-dim);font-family:var(--mono);letter-spacing:.2px}
 .pc-ver{margin-top:18px;text-align:center;font-size:11px;color:var(--text-dim);font-family:var(--mono)}
+.uh small{font-size:.65rem;font-weight:700;color:var(--text-dim);letter-spacing:.04em}  /* etiqueta PBS / PBS tag */

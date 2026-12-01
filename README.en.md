@@ -232,6 +232,13 @@ labtower-health
   | Tasks, guest IPs (agent) | `/cluster/tasks`, `/nodes/<n>/qemu/<id>/agent/*` | `Sys.Audit` / `VM.Monitor` (or `VM.GuestAgent.Audit` on PVE 9) |
 
   All of them are **read-only**; LabTower never writes anything to Proxmox. *Pending updates* (`apt/update`) are not queried because they require `Sys.Modify`. The table follows the Proxmox VE documentation; if a feature shows "no permission" in the panel, check that the privilege is assigned to the **token** too (with privilege separation the user's permissions are not inherited).
+- **Proxmox Backup Server (PBS):** *Add cluster or PBS* with the type *Proxmox Backup Server* adds a PBS as its own entry (port 8007, same certificate fingerprint flow, pause, edit and delete). Its view shows:
+  - **Server:** CPU, memory, system disk, uptime, load, kernel and pending updates.
+  - **Datastores:** usage, free space, deduplication (from the last GC) and the date PBS estimates it will be full.
+  - **Jobs:** GC, verify, prune and sync, with their last result and next run.
+  - **Backup groups:** per VM, CT or host, the last backup, how many snapshots there are, the size of the last one and its verification (namespaces included). When a VM/CT ID is unique across the clusters, its name is shown. Use the *Filter* box to narrow them.
+
+  Alerts in the Overview and the timeline: datastore at 80 % (critical at 90 %), job with an error in its last run, snapshots with a failed verification and PBS unreachable. The *PBS datastore usage* alert rule covers other thresholds. Status, datastores and jobs are read every minute (`PVE_PBS_EVERY`), groups every 10 min (`PVE_PBS_GROUPS_EVERY`) and updates every hour. Create an API token in PBS (*Configuration → Access Control → API Token*) and give the **Audit** role on `/` to the token and its user. Read-only: LabTower changes nothing in PBS.
 - **VMs and containers in Net Monitor:** each VM/CT's MAC (from its configuration) and IP (container static IP, guest agent on VMs, container interface) are read every 5 min. A VM/CT name links to its detail in Net Monitor.
 
 ### NAS Monitor

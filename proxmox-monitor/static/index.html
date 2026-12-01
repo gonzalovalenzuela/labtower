@@ -43,11 +43,11 @@
     <div id="nav-items"></div>
   </div>
   <div class="sb-sec">
-    <div class="sb-lbl" data-i18n="clustersPVE">PVE Clusters</div>
+    <div class="sb-lbl" data-i18n="clustersPVE">Clusters and PBS</div>
     <div class="cluster-list" id="cluster-list"></div>
     <div class="btn-add-cluster" id="btn-add-cluster" data-on-click="openAddCluster" style="display:none">
       <svg viewBox="0 0 24 24"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
-      <span data-i18n="addCluster">Add cluster</span>
+      <span data-i18n="addClusterBtn">Add cluster or PBS</span>
     </div>
   </div>
 </aside>
@@ -114,8 +114,9 @@
 <div class="overlay" id="add-overlay">
   <div class="modal" style="max-width:460px;width:95%">
     <h3 data-i18n="addClusterTitle">Add Proxmox cluster</h3>
-    <p data-i18n="addClusterHint">You need an API Token in Proxmox: Datacenter → API Tokens → Add</p>
+    <p id="f-hint" data-i18n="addClusterHint">You need an API Token in Proxmox: Datacenter → API Tokens → Add</p>
     <div style="display:flex;flex-direction:column;gap:12px;margin-bottom:20px">
+      <div class="field" id="f-kind-row"><label for="f-kind" data-i18n="kindLabel">Type</label><select id="f-kind" data-on-change="setFormKind" data-on-change-args='[{"@":"value"}]'><option value="pve" data-i18n="kindPve">Proxmox VE cluster</option><option value="pbs" data-i18n="kindPbs">Proxmox Backup Server</option></select></div>
       <div class="two-col">
         <div class="field"><label data-i18n="fieldName">Name</label><input type="text" id="f-name" placeholder="Cluster" autocomplete="off"></div>
         <div class="two-col" style="gap:6px">
@@ -123,12 +124,12 @@
           <div class="field"><label data-i18n="fieldPort">Port</label><input type="number" id="f-port" value="8006" min="1" max="65535"></div>
         </div>
       </div>
-      <div class="field"><label data-i18n="fieldPVEUser">PVE User</label><input type="text" id="f-user" placeholder="root@pam" autocomplete="off"></div>
+      <div class="field"><label id="f-user-l" data-i18n="fieldPVEUser">PVE User</label><input type="text" id="f-user" placeholder="root@pam" autocomplete="off"></div>
       <div class="two-col">
         <div class="field"><label>Token ID</label><input type="text" id="f-tname" placeholder="labtower" autocomplete="off"></div>
         <div class="field"><label>Token Secret</label><input type="password" id="f-tval" placeholder="xxxxxxxx-xxxx-..." autocomplete="off"></div>
       </div>
-      <div class="hint"><span data-i18n="formatLabel">Format:</span> <code style="font-family:var(--mono);background:var(--bg);padding:1px 5px;border-radius:3px">root@pam!labtower=token-secret</code></div>
+      <div class="hint"><span data-i18n="formatLabel">Format:</span> <code id="f-fmt" style="font-family:var(--mono);background:var(--bg);padding:1px 5px;border-radius:3px">root@pam!labtower=token-secret</code></div>
       <div class="test-result" id="test-result"></div>
     </div>
     <div class="modal-acts">

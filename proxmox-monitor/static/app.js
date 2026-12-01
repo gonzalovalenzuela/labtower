@@ -1,11 +1,21 @@
 const LANG={
   en:{ndPrimary:'Primary metrics',ndSecondary:'Secondary metrics',ndSystem:'System',ndCpu:'CPU usage',ndOfCpus:n=>'of '+n+' CPUs',ndRam:'Memory usage',ndKsm:'KSM sharing',ndSwap:'SWAP usage',ndDisk:'Disk (/) usage',ndLoadAvg:'CPU load average',ndIowait:'CPU I/O delay',ndCpuModel:'CPU model',ndKernel:'Kernel version',ndBoot:'Boot mode',ndManager:'Manager version',ndUptime:'Uptime',ndTz:'Time zone',ndDns:'DNS',ndSub:'Subscription',ndUpdates:'Pending updates',ndDisks:'Disks',ndNetIf:'Network interfaces',ndServices:'Services',ndServState:'State',ndRunning:'running',ndInactive:'inactive (off on purpose)',ndInfo:'Information',ndSnCpu:'CPU thermal state',ndSnNvme:'NVMe temperatures',ndSnOther:'Other temperatures',ndSnFans:'System fans',ndPveMod:'Sensor Mod Version',ndUps:'UPS (PVE mod)',ndOther:'Other data',ndLoading:'Loading…',ndErr:'Could not read the node from Proxmox.',ndPerm:'The API token has no permission to read this.',ndExpand:'Click to show or hide the node details',ndChCpu:'CPU usage',ndChMem:'Memory usage',ndChLoad:'Server load',ndChNet:'Network traffic',ndSCpu:'CPU',ndSIo:'IO delay',ndSRam:'RAM',ndSSwap:'Swap',ndSLoad:'Load average',ndSIn:'In',ndSOut:'Out',ndRangeNote:'History comes from Proxmox itself; “All” is the last year.',ndNone:'None',ndYes:'yes',ndNo:'no',connecting:'Connecting…',connectingMsg:'Fetching data from Proxmox.',noNodes:'No nodes',noNodesMsg:'No nodes were found in this cluster.',loginTitle:'Sign in',loginSub:'Enter your credentials to continue.',
     username:'Username',password:'Password',loginBtn:'Sign in',rememberMe:'Remember me',rem1d:'1 day',rem1w:'1 week',rem1m:'1 month',remForever:'Forever',
-    navSection:'Navigation',clustersPVE:'PVE Clusters',addCluster:'Add cluster',
+    navSection:'Navigation',clustersPVE:'Clusters and PBS',addCluster:'Add cluster',
     themeLight:'Light',themeDark:'Dark',
     statNodesOnline:'Nodes online',statVMsRunning:'VMs running',
     statCTsRunning:'CTs running',statAvgCPU:'Avg CPU',statAvgRAM:'Avg RAM',
     noClusters:'No clusters configured',noClustersHint:'Add a Proxmox cluster to get started.',
+    addClusterBtn:'Add cluster or PBS',kindLabel:'Type',kindPve:'Proxmox VE cluster',kindPbs:'Proxmox Backup Server',addPbsTitle:'Add Proxmox Backup Server',editPbsTitle:'Edit Proxmox Backup Server',addPbs:'Add PBS',
+    addPbsHint:'You need an API token in PBS: Configuration → Access Control → API Token, and the Audit role on / for the token and its user (Permissions).',fieldPBSUser:'PBS user',dsCountNav:n=>`${n} datastore${n!==1?'s':''}`,
+    testPbsOk:(v,n)=>`✓ PBS ${v} — ${n} datastore${n!==1?'s':''}`,deletePbsConfirm:(name)=>`Delete the backup server "${name}"? Its backups are not touched.`,pbsConnecting:'Fetching data from Proxmox Backup Server.',
+    pbsServer:'Server',pbsCpu:'CPU',pbsRam:'Memory',pbsRoot:'System disk',pbsUptime:'Uptime',pbsLoad:'Load',pbsUpdates:'Pending updates',pbsKernel:'Kernel',
+    pbsDs:'Datastores',pbsDsNone:'No datastores.',pbsUsed:'Used',pbsAvail:'Free',pbsDedup:'Deduplication',pbsFull:'Full by',pbsFullTip:'Estimated by PBS from the last month of usage',
+    pbsJobs:'Jobs',pbsJobsNone:'No GC, verify, prune or sync jobs.',pbsKind_gc:'GC',pbsKind_verify:'Verify',pbsKind_prune:'Prune',pbsKind_sync:'Sync',pbsJob:'Job',pbsLast:'Last run',pbsNext:'Next run',pbsResult:'Result',
+    pbsState_ok:'OK',pbsState_warn:'Warnings',pbsState_fail:'Failed',pbsNever:'Not run yet',pbsDisabled:'disabled',
+    pbsGroups:'Backup groups',pbsGroupsWait:'Reading backup groups… (first read takes up to a minute)',pbsGroupsNone:'No backups.',pbsGroup:'Group',pbsSnaps:'Snapshots',pbsLastSnap:'Last backup',pbsSize:'Size',
+    pbsVerify:'Verification',pbsVerOk:'verified',pbsVerFail:'failed',pbsVerNone:'not verified',pbsFailedN:n=>`${n} failed`,pbsGroupsSum:(n,f)=>`${n} group${n!==1?'s':''}`+(f?` · ${f} with failed verification`:''),
+    pbsPerm:k=>`Not available: the API token lacks permission (${k}). Give the token and its user the Audit role on /.`,pbsFilter:'Filter',
     addClusterTitle:'Add Proxmox cluster',editClusterTitle:'Edit Proxmox cluster',editCluster:'Edit cluster',pause:'Pause',resume:'Resume',paused:'Paused',pausedMsg:'Paused: this cluster is not polled and raises no alerts. Resume it to watch it again.',pausedOk:n=>`${n} paused`,resumedOk:n=>`${n} resumed`,clusterDeleted:n=>`${n} deleted`,save:'Save',tokenKeep:'Empty = keep current',clusterSaved:(name)=>`${name} saved`,
     addClusterHint:'You need an API Token in Proxmox: Datacenter → API Tokens → Add',
     fieldName:'Name',fieldPort:'Port',fieldPVEUser:'PVE User',
@@ -47,11 +57,21 @@ const LANG={
     wHealth:'SMART failed',wMedia:'media errors',wCritwarn:'critical warning',wSectors:'bad sectors',wRealloc:'reallocated sectors',wWear:'worn out',wSpare:'low spare',nodeErr:'unavailable'},
   es:{ndPrimary:'Métricas principales',ndSecondary:'Métricas secundarias',ndSystem:'Sistema',ndCpu:'Uso de CPU',ndOfCpus:n=>'de '+n+' CPU',ndRam:'Uso de memoria',ndKsm:'Compartido por KSM',ndSwap:'Uso de SWAP',ndDisk:'Uso de disco (/)',ndLoadAvg:'Carga promedio de CPU',ndIowait:'Espera de E/S de CPU',ndCpuModel:'Modelo de CPU',ndKernel:'Versión del kernel',ndBoot:'Modo de arranque',ndManager:'Versión del gestor',ndUptime:'Tiempo encendido',ndTz:'Zona horaria',ndDns:'DNS',ndSub:'Suscripción',ndUpdates:'Actualizaciones pendientes',ndDisks:'Discos',ndNetIf:'Interfaces de red',ndServices:'Servicios',ndServState:'Estado',ndRunning:'en ejecución',ndInactive:'inactivos (apagados a propósito)',ndInfo:'Información',ndSnCpu:'Estado térmico de la CPU',ndSnNvme:'Temperaturas NVMe',ndSnOther:'Otras temperaturas',ndSnFans:'Ventiladores',ndPveMod:'Versión de Sensor Mod',ndUps:'UPS (PVE mod)',ndOther:'Otros datos',ndLoading:'Cargando…',ndErr:'No se pudo leer el nodo desde Proxmox.',ndPerm:'El token de API no tiene permiso para leer esto.',ndExpand:'Clic para mostrar u ocultar el detalle del nodo',ndChCpu:'Uso de CPU',ndChMem:'Uso de memoria',ndChLoad:'Carga del servidor',ndChNet:'Tráfico de red',ndSCpu:'CPU',ndSIo:'Espera E/S',ndSRam:'RAM',ndSSwap:'Swap',ndSLoad:'Carga promedio',ndSIn:'Entrada',ndSOut:'Salida',ndRangeNote:'El historial lo entrega Proxmox; «Todo» es el último año.',ndNone:'Ninguna',ndYes:'sí',ndNo:'no',connecting:'Conectando…',connectingMsg:'Obteniendo datos de Proxmox.',noNodes:'Sin nodos',noNodesMsg:'No se encontraron nodos en este cluster.',loginTitle:'Iniciar sesión',loginSub:'Ingresa tus credenciales para continuar.',
     username:'Usuario',password:'Contraseña',loginBtn:'Entrar',rememberMe:'Recordarme',rem1d:'1 día',rem1w:'1 semana',rem1m:'1 mes',remForever:'Siempre',
-    navSection:'Navegación',clustersPVE:'Clusters PVE',addCluster:'Agregar cluster',
+    navSection:'Navegación',clustersPVE:'Clusters y PBS',addCluster:'Agregar cluster',
     themeLight:'Claro',themeDark:'Oscuro',
     statNodesOnline:'Nodos en línea',statVMsRunning:'VMs en ejecución',
     statCTsRunning:'CTs corriendo',statAvgCPU:'CPU promedio',statAvgRAM:'RAM promedio',
     noClusters:'Sin clusters configurados',noClustersHint:'Agrega un cluster Proxmox para comenzar.',
+    addClusterBtn:'Agregar cluster o PBS',kindLabel:'Tipo',kindPve:'Cluster Proxmox VE',kindPbs:'Proxmox Backup Server',addPbsTitle:'Agregar Proxmox Backup Server',editPbsTitle:'Editar Proxmox Backup Server',addPbs:'Agregar PBS',
+    addPbsHint:'Necesitas un token de API en PBS: Configuration → Access Control → API Token, y darle el rol Audit en / al token y a su usuario (Permissions).',fieldPBSUser:'Usuario PBS',dsCountNav:n=>`${n} datastore${n!==1?'s':''}`,
+    testPbsOk:(v,n)=>`✓ PBS ${v} — ${n} datastore${n!==1?'s':''}`,deletePbsConfirm:(name)=>`¿Eliminar el servidor de respaldos "${name}"? Sus respaldos no se tocan.`,pbsConnecting:'Obteniendo datos de Proxmox Backup Server.',
+    pbsServer:'Servidor',pbsCpu:'CPU',pbsRam:'Memoria',pbsRoot:'Disco del sistema',pbsUptime:'Tiempo encendido',pbsLoad:'Carga',pbsUpdates:'Actualizaciones pendientes',pbsKernel:'Kernel',
+    pbsDs:'Datastores',pbsDsNone:'No hay datastores.',pbsUsed:'Usado',pbsAvail:'Libre',pbsDedup:'Deduplicación',pbsFull:'Lleno el',pbsFullTip:'Estimación de PBS según el uso del último mes',
+    pbsJobs:'Trabajos',pbsJobsNone:'No hay trabajos de GC, verificación, poda ni sincronización.',pbsKind_gc:'GC',pbsKind_verify:'Verificación',pbsKind_prune:'Poda',pbsKind_sync:'Sincronización',pbsJob:'Trabajo',pbsLast:'Última ejecución',pbsNext:'Próxima',pbsResult:'Resultado',
+    pbsState_ok:'OK',pbsState_warn:'Con avisos',pbsState_fail:'Falló',pbsNever:'Aún no corre',pbsDisabled:'desactivado',
+    pbsGroups:'Grupos de respaldo',pbsGroupsWait:'Leyendo los grupos de respaldo… (la primera lectura tarda hasta un minuto)',pbsGroupsNone:'No hay respaldos.',pbsGroup:'Grupo',pbsSnaps:'Snapshots',pbsLastSnap:'Último respaldo',pbsSize:'Tamaño',
+    pbsVerify:'Verificación',pbsVerOk:'verificado',pbsVerFail:'falló',pbsVerNone:'sin verificar',pbsFailedN:n=>`${n} fallido${n!==1?'s':''}`,pbsGroupsSum:(n,f)=>`${n} grupo${n!==1?'s':''}`+(f?` · ${f} con verificación fallida`:''),
+    pbsPerm:k=>`No disponible: el token de la API no tiene permiso (${k}). Dale el rol Audit en / al token y a su usuario.`,pbsFilter:'Filtrar',
     addClusterTitle:'Agregar cluster Proxmox',editClusterTitle:'Editar cluster Proxmox',editCluster:'Editar cluster',pause:'Pausar',resume:'Reanudar',paused:'Pausado',pausedMsg:'Pausado: este cluster no se consulta ni genera avisos. Reanúdalo para volver a vigilarlo.',pausedOk:n=>`${n} pausado`,resumedOk:n=>`${n} reanudado`,clusterDeleted:n=>`${n} eliminado`,save:'Guardar',tokenKeep:'Vacío = conservar el actual',clusterSaved:(name)=>`${name} guardado`,
     addClusterHint:'Necesitas un API Token en Proxmox: Datacenter → API Tokens → Add',
     fieldName:'Nombre',fieldPort:'Puerto',fieldPVEUser:'Usuario PVE',
@@ -112,7 +132,11 @@ function setLang(l){
 
 // Estado: sesión, clusters, cluster activo y temporizador de refresco.
 // EN: State: session, clusters, active cluster and refresh timer.
-let ME=null, clusters=[], activeId=null, pollTimer=null;
+let ME=null, clusters=[], pbsList=[], activeId=null, pollTimer=null;
+// Entradas de la barra lateral: clusters de PVE y servidores PBS. / EN: Sidebar entries: PVE clusters and PBS servers.
+const isPbs=id=>pbsList.some(x=>x.id===id);
+const entryOf=id=>clusters.find(x=>x.id===id)||pbsList.find(x=>x.id===id);
+const apiOf=id=>(isPbs(id)?'api/pbs/':'api/clusters/')+encodeURIComponent(id);
 // Refresco rápido mientras la pestaña está visible; en segundo plano se detiene (así el servidor pasa a su ritmo lento).
 // EN: Fast refresh while the tab is visible; it stops in the background (so the server switches to its slow rate).
 const POLL=5000;            // fast refresh while the tab is visible; paused when hidden
@@ -218,14 +242,15 @@ async function fetchAll(){
     const r=await fetch('api/clusters'+(wantHist?'':'?hist=0'));
     if(r.status===401){location.reload();return;}
     const d=await r.json();
-    clusters=d.clusters||[];
+    clusters=d.clusters||[];pbsList=d.pbs||[];
     clusters.forEach(c=>(c.snap?.data?.nodes||[]).forEach(nd=>{
       const k=c.id+':'+nd.name;
       if(wantHist)_histCache[k]=nd.history; else nd.history=_histCache[k];
     }));
     if(wantHist)_histTs=Date.now();
     renderSidebar();
-    if(!activeId&&clusters.length>0) selectCluster(clusters[0].id);
+    if(activeId&&!entryOf(activeId))activeId=null;            // borrada en otra pestaña / deleted elsewhere
+    if(!activeId&&(clusters.length||pbsList.length)) selectCluster((clusters[0]||pbsList[0]).id);
     else if(activeId) renderDashboard();
     updateGlobalStats();
   }catch(e){console.error(e);}
@@ -239,20 +264,20 @@ function selectCluster(id){activeId=id;renderSidebar();renderDashboard();}
 // EN: Cluster list in the sidebar: status dot (loading / error / ok), host:port, node count and, for administrators, a delete button.
 function renderSidebar(){
   const list=document.getElementById('cluster-list');list.innerHTML='';
-  clusters.forEach(c=>{
-    const snap=c.snap;
+  [...clusters,...pbsList].forEach(c=>{
+    const snap=c.snap, pb=c.kind==='pbs';
     const isActive=c.id===activeId;
     const dotCls=c.paused?'paused':!snap?.ts&&!snap?.error?'loading':snap?.error?'err':'ok';
-    const nodeCount=(snap?.data?.nodes||[]).length;
+    const nodeCount=pb?(snap?.datastores||[]).length:(snap?.data?.nodes||[]).length;
     const div=document.createElement('div');
     div.className='cluster-nav'+(isActive?' active':'');
     div.onclick=()=>selectCluster(c.id);
     div.innerHTML=`<span class="cluster-dot ${dotCls}"></span>
       <div style="flex:1;min-width:0">
-        <div class="cluster-nav-name ${isActive?'act':''}">${esc(c.name)}</div>
-        <div class="cluster-nav-host"><span data-nethost="${esc(c.host)}">${esc(c.host)}</span>:${c.port}${c.paused?' · '+esc(t('paused')):nodeCount?' · '+t('nodeCountNav',nodeCount):''}</div>
+        <div class="cluster-nav-name ${isActive?'act':''}">${pb?'<span class="pbs-tag">PBS</span>':''}${esc(c.name)}</div>
+        <div class="cluster-nav-host"><span data-nethost="${esc(c.host)}">${esc(c.host)}</span>:${c.port}${c.paused?' · '+esc(t('paused')):nodeCount?' · '+t(pb?'dsCountNav':'nodeCountNav',nodeCount):''}</div>
       </div>
-      ${c.id!=='local'&&ME?.permissions?.pve==='admin'?`<button style="background:none;border:none;color:var(--text-dim);cursor:pointer;font-size:12px;padding:2px 4px" title="${esc(t(c.paused?'resume':'pause'))}" aria-label="${esc(t(c.paused?'resume':'pause'))}" data-on-click="pauseCluster" data-on-click-args="${jsargs([{'@':'this'},c.id,!c.paused])}" data-on-click-stop="1">${c.paused?'▶':'⏸'}</button><button style="background:none;border:none;color:var(--text-dim);cursor:pointer;font-size:12px;padding:2px 4px" title="${esc(t('editCluster'))}" aria-label="${esc(t('editCluster'))}" data-on-click="openEditCluster" data-on-click-args="${jsargs([c.id])}" data-on-click-stop="1">✎</button><button style="background:none;border:none;color:var(--text-dim);cursor:pointer;font-size:12px;padding:2px 4px" title="${esc(t('deleteCluster'))}" aria-label="${esc(t('deleteCluster'))}" data-on-click="confirmDelete" data-on-click-args="${jsargs([c.id,c.name])}" data-on-click-stop="1">✕</button>`:''}`;
+      ${c.id!=='local'&&ME?.permissions?.pve==='admin'?`<button style="background:none;border:none;color:var(--text-dim);cursor:pointer;font-size:12px;padding:2px 4px" title="${esc(t(c.paused?'resume':'pause'))}" aria-label="${esc(t(c.paused?'resume':'pause'))}" data-on-click="pauseCluster" data-on-click-args="${jsargs([{'@':'this'},c.id,!c.paused])}" data-on-click-stop="1">${c.paused?'▶':'⏸'}</button><button style="background:none;border:none;color:var(--text-dim);cursor:pointer;font-size:12px;padding:2px 4px" title="${esc(t('editCluster'))}" aria-label="${esc(t('editCluster'))}" data-on-click="openEditCluster" data-on-click-args="${jsargs([c.id])}" data-on-click-stop="1">✎</button><button style="background:none;border:none;color:var(--text-dim);cursor:pointer;font-size:12px;padding:2px 4px" title="${esc(t('deleteCluster'))}" aria-label="${esc(t('deleteCluster'))}" data-on-click="confirmDelete" data-on-click-args="${jsargs([c.id,c.name])}" data-on-click-stop="1">✕</button>`:''}`;   // los mismos botones sirven para PBS / the same buttons work for PBS
     list.appendChild(div);
   });
 }
@@ -287,7 +312,7 @@ function updateGlobalStats(){
 function renderDashboard(){
   if(_dragging) return;                       // do not rebuild the DOM under a drag in progress
   const cluster=clusters.find(c=>c.id===activeId);
-  if(!cluster) return;
+  if(!cluster){const p=pbsList.find(c=>c.id===activeId);if(p)renderPBS(p);return;}
   const snap=cluster.snap;
   document.getElementById('tb-title').textContent=cluster.name;
   {const sub=document.getElementById('tb-sub');sub.textContent='';const hs=document.createElement('span');hs.textContent=cluster.host;hs.setAttribute('data-nethost',cluster.host);hs.setAttribute('data-nethost-click','1');sub.appendChild(hs);sub.appendChild(document.createTextNode(':'+cluster.port+(snap?.data?.version?' · PVE '+snap.data.version:'')));}
@@ -377,6 +402,110 @@ function renderDashboard(){
   // Dibujar sparklines después de que el DOM esté pintado
   renderSparklines(nodes);
   refreshOpenNodes(cluster,nodes);
+}
+
+// ── Proxmox Backup Server ─────────────────────────────────────────────────────
+// Vista de un PBS: estado del servidor, datastores, trabajos (GC, verificación, poda, sincronización) y grupos de respaldo.
+// Los grupos se piden aparte cada minuto (pueden ser muchos). Los nombres de VM/CT salen de los clusters de PVE cuando el ID es único.
+// EN: View of a PBS: server status, datastores, jobs (GC, verify, prune, sync) and backup groups.
+//     Groups are requested separately once a minute (there can be many). VM/CT names come from the PVE clusters when the ID is unique.
+const _pbsG={}, _pbsQ={};
+async function fetchPbsGroups(id){
+  const g=_pbsG[id];if(g&&Date.now()-g.at<60000)return;
+  _pbsG[id]={...(g||{}),at:Date.now()};
+  try{const r=await fetch(apiOf(id)+'/groups');if(r.ok){_pbsG[id]={...(await r.json()),at:Date.now(),ok:true};if(activeId===id)renderDashboard();}}catch(e){}
+}
+function pbsFilter(id,v){_pbsQ[id]=String(v||'');const p=pbsList.find(x=>x.id===id);if(p)renderPBSGroups(p);}
+function guestNames(){
+  const m={};
+  clusters.forEach(c=>(c.snap?.data?.nodes||[]).forEach(n=>[['vm',n.vms],['ct',n.cts]].forEach(([k,a])=>(a||[]).forEach(v=>{
+    const key=k+'/'+v.vmid;if(!v.name)return;if(m[key]===undefined)m[key]=v.name;else if(m[key]!==v.name)m[key]=null;}))));
+  return m;
+}
+const pctCls=p=>p==null?'':p>=90?'crit':p>=80?'warn':'';
+const pbsPill=(cls,txt)=>`<span class="pbs-pill ${cls}">${esc(txt)}</span>`;
+const pbsDate=ts=>ts?dtFmt(ts):'—';
+function renderPBS(p){
+  if(document.activeElement&&document.activeElement.id==='pbs-q')return;   // no borrar lo que se escribe en el filtro / do not wipe the filter being typed
+  const snap=p.snap||{};
+  document.getElementById('tb-title').textContent=p.name;
+  {const sub=document.getElementById('tb-sub');sub.textContent='';const hs=document.createElement('span');hs.textContent=p.host;hs.setAttribute('data-nethost',p.host);hs.setAttribute('data-nethost-click','1');sub.appendChild(hs);sub.appendChild(document.createTextNode(':'+p.port+(snap.status?.version?' · PBS '+snap.status.version:'')));}
+  const bn=document.getElementById('pin-banner');
+  if(bn){
+    bn.style.display=p.pinned?'none':'';
+    document.getElementById('pin-banner-t').textContent=t('unpinnedWarn');
+    document.getElementById('pin-banner-d').textContent=t('unpinnedDesc');
+    const bb=document.getElementById('pin-banner-b');bb.style.display=isPveAdmin()?'':'none';bb.textContent=t('pinCert');
+  }
+  const pb=document.getElementById('tb-pin');
+  if(pb){pb.style.display=p.pinned?'none':'';pb.textContent='⚠ '+t('unpinned')+' — '+t('pinCert');}
+  const main=document.getElementById('main-content');
+  if(p.paused){
+    main.innerHTML=`<div class="state-msg"><strong>${esc(t('paused'))}</strong>${esc(t('pausedMsg'))}`+
+      (isPveAdmin()?`<br><br><button class="btn-primary" style="width:auto;padding:8px 14px;background:var(--pve)" data-on-click="pauseCluster" data-on-click-args="${jsargs([{'@':'this'},p.id,false])}">▶ ${esc(t('resume'))}</button>`:'')+'</div>';
+    return;
+  }
+  if(!snap.ts&&!snap.error){main.innerHTML='<div class="state-msg"><strong>'+esc(t('connecting'))+'</strong>'+esc(t('pbsConnecting'))+'</div>';return;}
+  const cert=snap.error_kind==='cert';
+  if(snap.error&&!snap.ts){
+    main.innerHTML=`<div class="state-msg err"><strong>${esc(t(cert?'certChanged':'connError'))}</strong>${esc(cert?t('certChangedDesc'):snap.error)}<br><br><span style="font-size:12px;font-family:var(--mono)">${esc(cert?snap.error:t('connErrorHint'))}</span>`+
+      (cert&&isPveAdmin()?`<br><br><button class="btn-primary" style="width:auto;padding:8px 14px;background:var(--pve)" data-on-click="pinCluster">${esc(t('repin'))}</button>`:'')+'</div>';
+    return;
+  }
+  fetchPbsGroups(p.id);
+  let h='';
+  if(snap.error){
+    const when=PCT.ls(new Date(snap.ts*1000),_lang==='es'?'es-CL':'en-US',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
+    h+=`<div class="stale-banner"><strong>⚠ ${esc(t(cert?'certChanged':'staleTitle'))}</strong> <span>${esc(cert?t('certChangedDesc'):snap.error)} ${esc(t('staleAge',when))}</span>`+
+      (cert&&isPveAdmin()?` <button class="btn-secondary" data-on-click="pinCluster">${esc(t('repin'))}</button>`:'')+(cert?`<div class="stale-err">${esc(snap.error)}</div>`:'')+'</div>';
+  }
+  const perm=Object.entries(snap.errors||{}).filter(([,v])=>v==='perm').map(([k])=>k);
+  // Servidor / server
+  const st=snap.status||{},kpi=(v,l,c)=>`<div class="pbs-kpi ${c||''}"><b>${esc(v)}</b><span>${esc(l)}</span></div>`;
+  const pc=v=>v==null?'—':Math.round(v)+'%';
+  h+=`<div class="pbs-card"><div class="pbs-h">${esc(t('pbsServer'))}</div><div class="pbs-kpis">`+
+    kpi(pc(st.cpu),t('pbsCpu'),pctCls(st.cpu))+
+    kpi(pc(st.mem),t('pbsRam')+(st.mem_total?' · '+fmtBytes(st.mem_total):''),pctCls(st.mem))+
+    kpi(pc(st.root),t('pbsRoot')+(st.root_total?' · '+fmtBytes(st.root_total):''),pctCls(st.root))+
+    kpi(fmtUptime(st.uptime),t('pbsUptime'))+
+    kpi((st.load||[]).filter(x=>x!=null).map(x=>x.toFixed(2)).join(' / ')||'—',t('pbsLoad'),'wide')+
+    (st.updates!=null?kpi(String(st.updates),t('pbsUpdates'),st.updates?'warn':''):'')+
+    `</div>${st.kernel?`<div class="pbs-note">${esc(t('pbsKernel'))}: ${esc(st.kernel)}</div>`:''}</div>`;
+  // Datastores
+  const ds=snap.datastores||[];
+  h+=`<div class="pbs-card"><div class="pbs-h">${esc(t('pbsDs'))}</div>`+(ds.length?`<div class="pbs-wrap"><table class="pbs-tbl"><thead><tr><th>Datastore</th><th></th><th class="n">%</th><th class="n">${esc(t('pbsUsed'))}</th><th class="n">${esc(t('pbsAvail'))}</th><th class="n">${esc(t('pbsDedup'))}</th><th class="n" title="${esc(t('pbsFullTip'))}">${esc(t('pbsFull'))}</th></tr></thead><tbody>`+
+    ds.map(d=>`<tr><td class="m">${esc(d.store)}${d.error?`<div class="pbs-err">${esc(d.error)}</div>`:''}</td><td><div class="pbs-bar"><i class="${pctCls(d.pct)}" style="width:${Math.min(100,Math.max(0,Number(d.pct)||0))}%"></i></div></td>`+
+      `<td class="n">${d.pct!=null?esc(d.pct.toFixed(1))+'%':'—'}</td><td class="n">${fmtBytes(d.used)} / ${fmtBytes(d.total)}</td><td class="n">${fmtBytes(d.avail)}</td>`+
+      `<td class="n">${d.dedup!=null?esc(d.dedup.toFixed(2))+'×':'—'}</td><td class="n">${d.full&&d.full*1000>Date.now()?esc(new Date(d.full*1000).toLocaleDateString(_lang==='es'?'es-CL':'en-GB',{day:'2-digit',month:'short',year:'numeric'})):'—'}</td></tr>`).join('')+
+    '</tbody></table></div>':`<div class="pbs-note">${esc(t('pbsDsNone'))}</div>`)+'</div>';
+  // Trabajos / jobs
+  const jobs=snap.jobs||[];
+  const stPill=j=>j.disabled?pbsPill('none',t('pbsDisabled')):j.state?pbsPill(j.state,t('pbsState_'+j.state)):pbsPill('none',t('pbsNever'));
+  h+=`<div class="pbs-card"><div class="pbs-h">${esc(t('pbsJobs'))}</div>`+(jobs.length?`<div class="pbs-wrap"><table class="pbs-tbl"><thead><tr><th>${esc(t('pbsJob'))}</th><th>Datastore</th><th></th><th>${esc(t('pbsLast'))}</th><th>${esc(t('pbsNext'))}</th><th>${esc(t('pbsResult'))}</th></tr></thead><tbody>`+
+    jobs.map(j=>`<tr><td>${esc(t('pbsKind_'+j.kind))}${j.kind==='gc'?'':` <span class="m d">${esc(j.id)}</span>`}</td><td class="m">${esc(j.store)}${j.remote?` <span class="d">← ${esc(j.remote)}</span>`:''}</td><td>${stPill(j)}</td>`+
+      `<td class="m">${esc(pbsDate(j.last))}</td><td class="m d">${esc(j.disabled?'—':pbsDate(j.next))}${j.schedule?` <span title="schedule">(${esc(j.schedule)})</span>`:''}</td><td class="d">${j.state&&j.state!=='ok'?esc(j.result||''):''}</td></tr>`).join('')+
+    '</tbody></table></div>':`<div class="pbs-note">${esc(t('pbsJobsNone'))}</div>`)+'</div>';
+  // Grupos / groups (se llenan en renderPBSGroups) / filled by renderPBSGroups
+  h+=`<div class="pbs-card" id="pbs-groups"></div>`;
+  if(perm.length)h+=`<div class="pbs-note">ℹ ${esc(t('pbsPerm',perm.join(', ')))}</div>`;
+  main.innerHTML=h;
+  renderPBSGroups(p);
+}
+function renderPBSGroups(p){
+  const el=document.getElementById('pbs-groups');if(!el)return;
+  const g=_pbsG[p.id],q=(_pbsQ[p.id]||'').toLowerCase(),names=guestNames();
+  let h=`<div class="pbs-h">${esc(t('pbsGroups'))}`+(g&&g.ok?` <span class="sub">${esc(t('pbsGroupsSum',p.groups_n||0,p.groups_failed||0))}</span>`:'')+
+    `<input type="text" id="pbs-q" placeholder="${esc(t('pbsFilter'))}" aria-label="${esc(t('pbsFilter'))}" value="${esc(_pbsQ[p.id]||'')}" data-on-change="pbsFilter" data-on-change-args="${jsargs([p.id,{'@':'value'}])}"></div>`;
+  if(!g||!g.ok){el.innerHTML=h+`<div class="pbs-note">${esc(t('pbsGroupsWait'))}</div>`;return;}
+  if(g.error==='perm'){el.innerHTML=h+`<div class="pbs-note">ℹ ${esc(t('pbsPerm','groups'))}</div>`;return;}
+  const rows=(g.groups||[]).map(x=>({...x,label:names[x.type+'/'+x.id]||''})).filter(x=>!q||[x.store,x.ns,x.type+'/'+x.id,x.label].join(' ').toLowerCase().includes(q));
+  if(!rows.length){el.innerHTML=h+`<div class="pbs-note">${esc(t('pbsGroupsNone'))}</div>`;return;}
+  const ver=x=>x.verify==='ok'?pbsPill('ok',t('pbsVerOk')):x.verify==='failed'?pbsPill('fail',t('pbsVerFail')):pbsPill('none',t('pbsVerNone'));
+  h+=`<div class="pbs-wrap"><table class="pbs-tbl"><thead><tr><th>${esc(t('pbsGroup'))}</th><th>Datastore</th><th class="n">${esc(t('pbsSnaps'))}</th><th>${esc(t('pbsLastSnap'))}</th><th class="n">${esc(t('pbsSize'))}</th><th>${esc(t('pbsVerify'))}</th></tr></thead><tbody>`+
+    rows.map(x=>`<tr><td><span class="m">${esc(x.type+'/'+x.id)}</span>${x.label?` <span class="d">${esc(x.label)}</span>`:''}</td><td class="m">${esc(x.store)}${x.ns?`<span class="d"> / ${esc(x.ns)}</span>`:''}</td>`+
+      `<td class="n">${esc(String(x.count))}</td><td class="m">${esc(pbsDate(x.last))}</td><td class="n">${x.size?fmtBytes(x.size):'—'}</td><td>${ver(x)}${x.failed?' '+pbsPill('fail',t('pbsFailedN',x.failed)):''}</td></tr>`).join('')+
+    '</tbody></table></div>';
+  el.innerHTML=h;
 }
 
 // ── Cluster diagnostics: corosync, Ceph warnings, reboots, SMART ──────────────────
@@ -1008,22 +1137,42 @@ function toggleSection(id){
 // o puerto hay que volver a confirmar el certificado con «Probar».
 // EN: Same form to add and edit. When editing the secret stays empty (empty = keep the stored one) and the certificate must be
 //     confirmed again with "Test" only if host or port change.
-let editingId=null;
+let editingId=null, formKind='pve';
+const dPort=()=>formKind==='pbs'?8007:8006;
+// Textos del diálogo según el tipo (cluster PVE o PBS); el tipo solo se elige al agregar. / EN: Dialog texts by kind; the kind is only chosen when adding.
+function formTexts(){
+  const pb=formKind==='pbs',ed=!!editingId;
+  document.querySelector('#add-overlay h3').textContent=t(pb?(ed?'editPbsTitle':'addPbsTitle'):(ed?'editClusterTitle':'addClusterTitle'));
+  document.getElementById('f-hint').textContent=t(pb?'addPbsHint':'addClusterHint');
+  document.getElementById('f-user-l').textContent=t(pb?'fieldPBSUser':'fieldPVEUser');
+  document.getElementById('f-user').placeholder=pb?'labtower@pbs':'root@pam';
+  document.getElementById('f-fmt').textContent=pb?'labtower@pbs!labtower:token-secret':'root@pam!labtower=token-secret';
+  document.getElementById('f-name').placeholder=pb?'PBS':'Cluster';
+  document.getElementById('btn-save').textContent=t(ed?'save':pb?'addPbs':'addCluster');
+  document.getElementById('f-kind-row').style.display=ed?'none':'';
+  document.getElementById('f-kind').value=formKind;
+}
 function fillClusterForm(c){
   const v=(id,x)=>{document.getElementById(id).value=x;};
-  v('f-name',c?c.name:'');v('f-host',c?c.host:'');v('f-port',c?(c.port||8006):8006);v('f-user',c?c.user:'');v('f-tname',c?c.token_name:'');v('f-tval','');
+  v('f-name',c?c.name:'');v('f-host',c?c.host:'');v('f-port',c?(c.port||dPort()):dPort());v('f-user',c?c.user:'');v('f-tname',c?c.token_name:'');v('f-tval','');
   document.getElementById('f-tval').placeholder=c?t('tokenKeep'):'xxxxxxxx-xxxx-...';
-  document.querySelector('#add-overlay h3').textContent=t(c?'editClusterTitle':'addClusterTitle');
-  document.getElementById('btn-save').textContent=t(c?'save':'addCluster');
+  formTexts();
   const res=document.getElementById('test-result');res.className='test-result';res.textContent='';
   pendingFp=null;
 }
-function openAddCluster(){editingId=null;fillClusterForm(null);document.getElementById('add-overlay').classList.add('show');document.getElementById('f-name').focus();}
-function openEditCluster(id){
-  const c=clusters.find(x=>x.id===id);if(!c)return;
-  editingId=id;fillClusterForm(c);document.getElementById('add-overlay').classList.add('show');document.getElementById('f-name').focus();
+// Cambio de tipo al agregar: ajusta textos y el puerto si seguía el de omisión. / EN: Kind change while adding: adjusts texts and the port if it was the default.
+function setFormKind(k){
+  const pe=document.getElementById('f-port'),was=String(dPort());
+  formKind=k==='pbs'?'pbs':'pve';if(pe.value===was||!pe.value)pe.value=dPort();
+  pendingFp=null;const res=document.getElementById('test-result');res.className='test-result';res.textContent='';
+  formTexts();
 }
-function editedMoved(host,port){const c=editingId&&clusters.find(x=>x.id===editingId);return !c||c.host!==host||(c.port||8006)!==port;}
+function openAddCluster(){editingId=null;formKind='pve';fillClusterForm(null);document.getElementById('add-overlay').classList.add('show');document.getElementById('f-name').focus();}
+function openEditCluster(id){
+  const c=entryOf(id);if(!c)return;
+  editingId=id;formKind=isPbs(id)?'pbs':'pve';fillClusterForm(c);document.getElementById('add-overlay').classList.add('show');document.getElementById('f-name').focus();
+}
+function editedMoved(host,port){const c=editingId&&entryOf(editingId);return !c||c.host!==host||(c.port||dPort())!==port;}
 
 // Huella mostrada al administrador en el diálogo; se invalida si cambia host o puerto.
 // EN: Fingerprint shown to the administrator in the dialog; invalidated if host or port changes.
@@ -1033,7 +1182,7 @@ let pendingFp=null;                                          // certificate show
 async function testCluster(){
   const btn=document.getElementById('btn-test'),res=document.getElementById('test-result');
   const host=document.getElementById('f-host').value.trim();
-  const port=parseInt(document.getElementById('f-port').value)||8006;
+  const port=parseInt(document.getElementById('f-port').value)||dPort();
   const user=document.getElementById('f-user').value.trim();
   const tname=document.getElementById('f-tname').value.trim();
   const tval=document.getElementById('f-tval').value.trim();
@@ -1048,9 +1197,9 @@ async function testCluster(){
       res.className='test-result show';res.textContent=t('fpConfirm',d0.fingerprint);return;
     }
     pendingFp.confirmed=true;                               // step 2: pinned test
-    const r=await fetch('api/test',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({host,port,user,token_name:tname,token_value:tval,fingerprint:pendingFp.fp,...(editingId?{id:editingId}:{})})});
+    const r=await fetch('api/test',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({host,port,user,token_name:tname,token_value:tval,fingerprint:pendingFp.fp,kind:formKind,...(editingId?{id:editingId}:{})})});
     const d=await r.json();
-    if(d.ok){res.className='test-result ok show';res.textContent=t('testConnected',d.version,d.nodes);log('OK','Test OK: '+host);}
+    if(d.ok){res.className='test-result ok show';res.textContent=formKind==='pbs'?t('testPbsOk',d.version,d.datastores):t('testConnected',d.version,d.nodes);log('OK','Test OK: '+host);}
     else{res.className='test-result fail show';res.textContent='✕ '+d.error;}
   }catch(e){res.className='test-result fail show';res.textContent='✕ '+e.message;}
   finally{btn.disabled=false;btn.textContent=t('test');}
@@ -1061,7 +1210,7 @@ async function testCluster(){
 async function saveCluster(){
   const name=document.getElementById('f-name').value.trim();
   const host=document.getElementById('f-host').value.trim();
-  const port=parseInt(document.getElementById('f-port').value)||8006;
+  const port=parseInt(document.getElementById('f-port').value)||dPort();
   const user=document.getElementById('f-user').value.trim();
   const tname=document.getElementById('f-tname').value.trim();
   const tval=document.getElementById('f-tval').value.trim();
@@ -1073,19 +1222,19 @@ async function saveCluster(){
   const fp=pendingFp&&pendingFp.confirmed?pendingFp.fp:undefined,edit=editingId;
   btn.disabled=true;btn.innerHTML='<span class="spin">⟳</span>';
   try{
-    const r=await fetch('api/clusters'+(edit?'/'+encodeURIComponent(edit):''),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name,host,port,user,token_name:tname,token_value:tval,fingerprint:fp})});
+    const r=await fetch((formKind==='pbs'?'api/pbs':'api/clusters')+(edit?'/'+encodeURIComponent(edit):''),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name,host,port,user,token_name:tname,token_value:tval,fingerprint:fp})});
     const d=await r.json();if(!r.ok)throw new Error(d.error||'HTTP '+r.status);
     pendingFp=null;editingId=null;toast(t(edit?'clusterSaved':'clusterAdded',name));closeModals();await fetchAll();selectCluster(d.cluster.id);
   }catch(e){toast(e.message,true);}
-  finally{btn.disabled=false;btn.textContent=t(editingId?'save':'addCluster');}
+  finally{btn.disabled=false;btn.textContent=t(editingId?'save':formKind==='pbs'?'addPbs':'addCluster');}
 }
 
 // Para clusters antiguos sin certificado fijado: muestra la huella actual, pide confirmación y la guarda.
 // EN: For old clusters without a pinned certificate: show the current fingerprint, ask for confirmation and save it.
 async function pinCluster(){
-  const c=clusters.find(x=>x.id===activeId);if(!c)return;
+  const c=entryOf(activeId);if(!c)return;
   try{
-    const post=b=>fetch('api/clusters/'+c.id+'/pin',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)}).then(r=>r.json());
+    const post=b=>fetch(apiOf(c.id)+'/pin',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)}).then(r=>r.json());
     const d=await post({});
     if(!d.ok){toast(d.error||'Error',true);return;}
     if(!confirm(t('pinPrompt',d.fingerprint)))return;
@@ -1100,7 +1249,7 @@ async function pinCluster(){
 async function pauseCluster(btn,id,paused){
   if(btn)btn.disabled=true;
   try{
-    const r=await fetch('api/clusters/'+encodeURIComponent(id)+'/pause',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({paused})});
+    const r=await fetch(apiOf(id)+'/pause',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({paused})});
     const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(d.error||'Error');
     toast(t(paused?'pausedOk':'resumedOk',d.cluster?.name||''));await fetchAll();
   }catch(e){toast(e.message,true);if(btn)btn.disabled=false;}
@@ -1108,10 +1257,11 @@ async function pauseCluster(btn,id,paused){
 // Pide confirmación y borra un cluster (admin).
 // EN: Ask for confirmation and delete a cluster (admin).
 function confirmDelete(id,name){
-  document.getElementById('del-msg').textContent=t('deleteClusterConfirm',name);
+  document.getElementById('del-msg').textContent=t(isPbs(id)?'deletePbsConfirm':'deleteClusterConfirm',name);
+  const url=apiOf(id);
   document.getElementById('del-btn').onclick=async()=>{
     closeModals();
-    try{const r=await fetch('api/clusters/'+id,{method:'DELETE'});if(!r.ok)throw new Error((await r.json().catch(()=>({}))).error||'Error');toast(t('clusterDeleted',name));await fetchAll();}
+    try{const r=await fetch(url,{method:'DELETE'});if(!r.ok)throw new Error((await r.json().catch(()=>({}))).error||'Error');toast(t('clusterDeleted',name));await fetchAll();}
     catch(e){toast(e.message,true);}
   };
   document.getElementById('del-overlay').classList.add('show');
@@ -1192,4 +1342,4 @@ function remValue(){const c=document.getElementById('l-rem'),s=document.getEleme
 
 // Funciones que el HTML puede invocar con data-on-* (lista cerrada; ver csp-bind.js).
 // EN: Functions the HTML may call through data-on-* (closed list; see csp-bind.js).
-if (window.cspRegister) cspRegister({ bkSetDays, snSetDays, closeModals, confirmDelete, openEditCluster, doLogin, logout, moveNode, openAddCluster, pauseCluster, pinCluster, toggleStopped, resetLayout, saveCluster, toggleBkIgnore, bkSelToggle, bkSelMode, bkBulk, toggleDiag, toggleDiagAll, setLang, setTheme, testCluster, toggleNav, togglePin, toggleSection, toggleNode, setNRange });
+if (window.cspRegister) cspRegister({ setFormKind, pbsFilter, bkSetDays, snSetDays, closeModals, confirmDelete, openEditCluster, doLogin, logout, moveNode, openAddCluster, pauseCluster, pinCluster, toggleStopped, resetLayout, saveCluster, toggleBkIgnore, bkSelToggle, bkSelMode, bkBulk, toggleDiag, toggleDiagAll, setLang, setTheme, testCluster, toggleNav, togglePin, toggleSection, toggleNode, setNRange });

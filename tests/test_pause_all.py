@@ -204,7 +204,7 @@ class Pages(unittest.TestCase):
     def test_buttons_routes_and_both_languages(self):
         for page, fn, route, keys in (
                 ("nut-monitor/static/app.js", "pauseServer", "'api/servers/'+encodeURIComponent(sid)+'/pause'", ("pause:", "resume:", "paused:", "pausedOk:", "resumedOk:")),
-                ("proxmox-monitor/static/app.js", "pauseCluster", "'api/clusters/'+encodeURIComponent(id)+'/pause'", ("pause:", "resume:", "paused:", "pausedMsg:", "clusterDeleted:")),
+                ("proxmox-monitor/static/app.js", "pauseCluster", "fetch(apiOf(id)+'/pause'", ("pause:", "resume:", "paused:", "pausedMsg:", "clusterDeleted:")),
                 ("dns-monitor/static/app.js", "pauseMonitor", "'api/dns/'+encodeURIComponent(id)+'/pause'", ('"monPause":', '"monResume":', '"monPaused":', '"monPausedMsg":')),
                 ("vpn-monitor/static/app.js", "pauseVpn", "'api/vpn/'+encodeURIComponent(id)+'/pause'", ('"pause":', '"resume":', '"paused":', '"pausedMsg":')),
                 ("uptime-monitor/static/app.js", "pauseMon", "'api/monitors/'+encodeURIComponent(id)+'/pause'", ('"st_paused":', '"pause":', '"resume":', '"pausedMsg":'))):
@@ -252,7 +252,7 @@ class Pages(unittest.TestCase):
             self.assertIn(k, ov)
         # Todo pausado: la tarjeta lo dice en vez de «sin configurar». / EN: All paused: the card says so instead of "none configured".
         self.assertIn("function idle(all,k){all=all||[];return all.length&&all.every(x=>x.paused)?T('allpaused').replace('{n}',all.length):T(k)}", ov)
-        for a, k in (("d.servers", "noups"), ("d.clusters", "nopve"), ("d.nas", "nonas"), ("d.servers", "nodns"), ("d.vpn", "vpnnone"), ("d.monitors", "uptnone")):
+        for a, k in (("d.servers", "noups"), ("[...(d.clusters||[]),...(d.pbs||[])]", "nopve"), ("d.nas", "nonas"), ("d.servers", "nodns"), ("d.vpn", "vpnnone"), ("d.monitors", "uptnone")):
             self.assertIn(f"esc(idle({a},'{k}'))", ov)
         self.assertEqual(ov.count("allpaused:"), 2)
         for k in ("((ok('nut') || {}).servers || []).filter(sv => !sv.paused)", "((ok('pve') || {}).clusters || []).filter(c => !c.paused)",

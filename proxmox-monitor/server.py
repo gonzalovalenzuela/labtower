@@ -57,6 +57,7 @@ sys.path.insert(0, str(Path(__file__).parent))
 import backups
 import diag
 import extra
+import pbs
 
 # Solo loopback; el acceso desde la red pasa por nginx.
 # EN: Loopback only; network access goes through nginx.
@@ -242,11 +243,18 @@ _cl_lock = threading.RLock()      # hold around load_clusters() → modify → s
 # EN: Read clusters.json (with the safety net of auth.read_json).
 # Valida los campos de un cluster (alta o edición). En edición, un secreto vacío conserva el guardado.
 # EN: Validate a cluster's fields (add or edit). When editing, an empty secret keeps the stored one.
-def cluster_fields(body: dict, current=None) -> dict:
+# Cliente de Proxmox Backup Server: la misma API REST (/api2/json) en el puerto 8007; solo cambia la cabecera del token.
+# EN: Proxmox Backup Server client: the same REST API (/api2/json) on port 8007; only the token header changes.
+class PBSClient(PVEClient):
+    def __init__(self, host, port, user, token_name, token_value, verify_ssl=False, fingerprint=None):
+        super().__init__(host, port, user, token_name, token_value, verify_ssl, fingerprint)
+        self.headers["Authorization"] = f"PBSAPIToken={user}!{token_name}:{token_value}"
+
+def cluster_fields(body: dict, current=None, default_port=8006) -> dict:
     g = lambda k: str(body.get(k) or "").strip()
     host, name, user, tname, tval = g("host"), g("name"), g("user"), g("token_name"), g("token_value")
     if not tval and current is not None: tval = current.get("token_value", "")
-    try: port = int(body.get("port", 8006))
+    try: port = int(body.get("port", default_port))
     except (TypeError, ValueError): raise ValueError("Invalid port")
     if not all([host, name, user, tname, tval]): raise ValueError("All fields are required")
     if not auth.valid_target(host): raise ValueError("Invalid host (this machine and link-local addresses are not allowed)")
@@ -261,14 +269,16 @@ def cluster_fields(body: dict, current=None) -> dict:
 # huella fijada después); si cambiaron (el cluster se editó) se cierra y se crea otro. Así una edición se aplica sin reiniciar.
 # EN: Client for a cluster's current configuration: if host, port, user or token did not change it is reused (and adopts a
 #     fingerprint pinned later); if they changed (the cluster was edited) it is closed and a new one is made. An edit applies without a restart.
-def _client_for(cur: dict, client=None):
-    sig = (cur["host"], int(cur.get("port", 8006)), cur["user"], cur["token_name"], cur["token_value"], bool(cur.get("verify_ssl", False)))
-    if client is not None and client.sig == sig:
+def _client_for(cur: dict, client=None, cls=None):
+    cls = cls or PVEClient
+    port = int(cur.get("port", pbs.DEFAULT_PORT if cls is PBSClient else 8006))
+    sig = (cur["host"], port, cur["user"], cur["token_name"], cur["token_value"], bool(cur.get("verify_ssl", False)))
+    if client is not None and client.sig == sig and type(client) is cls:
         fp = _fp_norm(cur.get("fingerprint"))
         if fp != client.fingerprint: client.fingerprint = fp; client.close()
         return client
     if client is not None: client.close()
-    return PVEClient(host=cur["host"], port=cur.get("port", 8006), user=cur["user"], token_name=cur["token_name"],
+    return cls(host=cur["host"], port=port, user=cur["user"], token_name=cur["token_name"],
                      token_value=cur["token_value"], verify_ssl=cur.get("verify_ssl", False), fingerprint=cur.get("fingerprint"))
 
 def load_clusters() -> list:
@@ -1166,6 +1176,130 @@ def remove_poller(cid):
 def start_all():
     for c in load_clusters():
         ensure_poller(c)
+    for b in load_pbs():
+        pbs_ensure(b)
+
+# ─── Proxmox Backup Server ────────────────────────────────────────────────────
+# Cada PBS es una entrada propia (pbs.json, privado como clusters.json porque guarda el token) con un hilo que lee cada PBS_EVERY s
+# el estado del servidor, los datastores y los trabajos, y cada PBS_GROUPS_EVERY s los snapshots de todos los datastores para armar
+# los grupos de respaldo. Un aviso nuevo anota un evento; el servidor caído o de vuelta, también. Pausado no se consulta.
+# EN: Each PBS is its own entry (pbs.json, private like clusters.json because it holds the token) with a thread that reads every
+#     PBS_EVERY s the server status, datastores and jobs, and every PBS_GROUPS_EVERY s the snapshots of every datastore to build the
+#     backup groups. A new alert records an event; so does the server going down or coming back. Paused, it is not queried.
+PBS_FILE = DATA_DIR / "pbs.json"
+PBS_EVERY = float(os.environ.get("PVE_PBS_EVERY", "60"))
+PBS_GROUPS_EVERY = float(os.environ.get("PVE_PBS_GROUPS_EVERY", "600"))
+PBS_UPDATES_EVERY = 3600
+_pbs: dict = {}               # { pbs_id: {"ts", "error", "error_kind", "status", "datastores", "jobs", "groups", "groups_ts", "errors", "alerts"} }
+_pbs_threads: dict = {}
+_pbs_wake: dict = {}          # { pbs_id: Event } para leer de inmediato / to read at once
+_pbs_al: dict = {}            # { pbs_id: set of alert keys at the last pass (absent before the first one) }
+
+def load_pbs() -> list:
+    return auth.read_json(PBS_FILE, [], list)
+
+def save_pbs(items: list):
+    with _cl_lock:
+        auth.write_json(PBS_FILE, items)
+
+def _pbs_round(cur, client, st):
+    from urllib.parse import quote
+    now, errors = time.time(), {}
+    def tryget(feat, path):
+        try:    return client.get(path).get("data")
+        except PVEHTTPError as e:
+            errors[feat] = "perm" if e.status in (401, 403) else str(e.status); return None
+    # Estas dos son la conexión: si fallan, la lectura entera falla. / EN: These two are the connection: if they fail, the whole reading fails.
+    ver = client.get("/version").get("data")
+    ds = pbs.parse_datastores(client.get("/status/datastore-usage").get("data"))
+    if now - st.get("upd_ts", 0) >= PBS_UPDATES_EVERY:
+        st["updates"], st["upd_ts"] = tryget("updates", "/nodes/localhost/apt/update"), now
+    status = pbs.parse_status(tryget("status", "/nodes/localhost/status"), ver, st.get("updates"))
+    jobs = pbs.parse_jobs({k: tryget("job_" + k, f"/admin/{k}") for k in pbs.JOB_KINDS})
+    if now - st.get("groups_ts", 0) >= PBS_GROUPS_EVERY:
+        blocks, gerr = [], None
+        for d in ds:
+            q = quote(d["store"], safe="")
+            nss = tryget("ns", f"/admin/datastore/{q}/namespace") or [{"ns": ""}]
+            for n in nss[:pbs.MAX_NS]:
+                ns = str((n or {}).get("ns") or "")
+                try: blocks.append({"store": d["store"], "ns": ns, "items": client.get(f"/admin/datastore/{q}/snapshots" + (f"?ns={quote(ns, safe='')}" if ns else "")).get("data")})
+                except PVEHTTPError as e: gerr = "perm" if e.status in (401, 403) else str(e.status)
+        st["groups"], st["groups_ts"] = pbs.parse_groups(blocks), now
+        st["groups_err"] = gerr if not blocks else None
+    if st.get("groups_err"): errors["groups"] = st["groups_err"]
+    errors.pop("ns", None)                    # PBS < 2.2 no tiene namespaces: se lee solo la raíz / no namespaces: only the root is read
+    al = pbs.alerts(ds, jobs, st.get("groups"))
+    st.update(ts=int(now), error=None, error_kind=None, status=status, datastores=ds, jobs=jobs, errors=errors, alerts=al)
+    auth.metrics_report("pve", f"pbs:{cur['id']}", [("pve_pbs", f"{cur['name']}/{d['store']}", d["pct"]) for d in ds])
+
+def _pbs_events(cur, st, ok):
+    pid, name = cur["id"], cur["name"]
+    ch = auth.state_changed(f"pbs:{pid}", "up" if ok else "down")
+    if ch and ch[1] == "down": auth.record_event("pve", "crit", f"{name}: PBS unreachable", "pbs_down", c=name)
+    elif ch and ch[0] == "down": auth.record_event("pve", "info", f"{name}: PBS reachable again", "pbs_up", c=name)
+    if not ok: return
+    al = {f"{a['type']}:{a.get('id') or a.get('name')}": a for a in st.get("alerts") or []}
+    prev = _pbs_al.get(pid)
+    _pbs_al[pid] = set(al)
+    if prev is None: return                  # la primera vez solo se memoriza / the first time it only remembers
+    for k, a in al.items():
+        if k in prev: continue
+        params = {p: v for p, v in a.items() if p not in ("type", "lv", "id") and isinstance(v, (int, float, str)) and not isinstance(v, bool)}
+        auth.record_event("pve", a["lv"], f"{name}: {a['type']} " + " ".join(f"{p}={v}" for p, v in sorted(params.items())), a["type"], c=name, **params)
+
+def _pbs_loop(pid):
+    client, st = None, {}
+    ev = _pbs_wake.setdefault(pid, threading.Event())
+    while True:
+        try: cur = next((x for x in load_pbs() if x.get("id") == pid), None)
+        except Exception as e:  # noqa: BLE001 - nunca muere por la configuración / never dies on the configuration
+            log.error(f"[PBS {pid}] config read: {e}"); cur = {}
+        if cur is None: break
+        if cur and auth.paused(cur):
+            st = {}; _pbs.pop(pid, None); _pbs_al.pop(pid, None)
+            if client: client.close()
+        elif cur:
+            try:
+                client = _client_for(cur, client, PBSClient)
+                _pbs_round(cur, client, st)
+                _pbs_events(cur, st, True)
+            except Exception as e:  # noqa: BLE001 - el error queda guardado y se muestra / the error is kept and shown
+                st.update(error=str(e)[:200], error_kind="cert" if isinstance(e, PVECertError) else None)
+                if client: client.close()
+                log.error(f"[{cur['name']}] PBS poll error: {e}")
+                _pbs_events(cur, st, False)
+            _pbs[pid] = dict(st)
+        ev.wait(min(PBS_EVERY, PAUSED_EVERY) if cur and auth.paused(cur) else PBS_EVERY); ev.clear()
+    if client: client.close()
+    for d in (_pbs, _pbs_al, _pbs_wake): d.pop(pid, None)
+
+def pbs_ensure(item):
+    pid = item["id"]
+    with _glock:
+        if not (_pbs_threads.get(pid) and _pbs_threads[pid].is_alive()):
+            _pbs_threads[pid] = threading.Thread(target=_pbs_loop, args=(pid,), daemon=True, name="pbs"); _pbs_threads[pid].start()
+            log.info(f"PBS poller → {item['name']} ({item['host']})")
+
+def pbs_remove(pid):
+    with _glock: _pbs_threads.pop(pid, None)
+    ev = _pbs_wake.get(pid)
+    if ev: ev.set()                          # el hilo ve que ya no está y termina / the thread sees it is gone and ends
+
+def pbs_wake(pid):
+    ev = _pbs_wake.get(pid)
+    if ev: ev.set()
+
+# Lo que ve la página de cada PBS (sin el token ni la lista de grupos, que se pide aparte). / EN: What the page sees of each PBS.
+def pbs_public(item):
+    off = auth.paused(item)
+    st = {} if off else dict(_pbs.get(item["id"]) or {})
+    groups = st.pop("groups", None) or []
+    st.pop("updates", None)
+    pub = {k: v for k, v in item.items() if k != "token_value"}
+    return {**pub, "kind": "pbs", "pinned": bool(_fp_norm(item.get("fingerprint"))), "paused": off, "snap": st,
+            "alerts": [] if off else st.get("alerts") or [],
+            "groups_n": len(groups), "groups_failed": sum(1 for g in groups if g.get("failed"))}
 
 # ─── Health ───────────────────────────────────────────────────────────────────
 # Chequeos de salud de Proxmox: archivo de clusters, hilos vivos y que cada cluster responda con datos recientes.
@@ -1190,7 +1324,21 @@ def health_report(detailed=False):
     elif dead:    c["pollers"] = auth.chk(auth.FAIL, "poller stopped: " + ", ".join(dead))
     else:         c["pollers"] = auth.chk(auth.OK, f"{len(cls) - len(paused)} running" + (f", {len(paused)} paused" if paused else ""))
     c["clusters"] = auth.chk(auth.WARN, "; ".join(bad)) if bad else auth.chk(auth.OK, "all clusters answering")
+    pb = [b for b in load_pbs() if not auth.paused(b)]
+    if pb:
+        pdead = [b["name"] for b in pb if not (_pbs_threads.get(b["id"]) and _pbs_threads[b["id"]].is_alive())]
+        pbad = [f'{b["name"]}: {(_pbs.get(b["id"]) or {}).get("error")}' for b in pb if (_pbs.get(b["id"]) or {}).get("error")]
+        c["pbs"] = (auth.chk(auth.FAIL, "poller stopped: " + ", ".join(pdead)) if pdead else
+                    auth.chk(auth.WARN, "; ".join(pbad)) if pbad else auth.chk(auth.OK, f"{len(pb)} answering"))
     return auth.health_reply("pve", c, detailed)
+
+# Funciones de cada tipo de entrada: clusters de PVE o servidores PBS (mismas rutas con /api/clusters o /api/pbs).
+# EN: Functions of each kind of entry: PVE clusters or PBS servers (same routes with /api/clusters or /api/pbs).
+def _kind(k):
+    if k == "pbs":
+        return {"load": load_pbs, "save": save_pbs, "start": pbs_ensure, "wake": pbs_wake, "remove": pbs_remove, "port": pbs.DEFAULT_PORT}
+    return {"load": load_clusters, "save": save_clusters, "start": ensure_poller, "remove": remove_poller, "port": 8006,
+            "wake": lambda cid: (_cache.get(cid).wake.set() if _cache.get(cid) else None)}
 
 # ─── HTTP Handler ─────────────────────────────────────────────────────────────
 # Manejador HTTP. Cada petición se atiende en su propio hilo.
@@ -1317,7 +1465,19 @@ class H(auth.Audited, BaseHTTPRequestHandler):
                 pub["pinned"] = bool(_fp_norm(c.get("fingerprint")))
                 pub.setdefault("layout", {"order": [], "pinned": []})
                 out.append({**pub, "paused": off, "snap": snap, "alerts": alerts})
-            self._json(200, {"clusters": out})
+            items = load_pbs()
+            for b in items:
+                if not (_pbs_threads.get(b["id"]) and _pbs_threads[b["id"]].is_alive()): pbs_ensure(b)   # revive a dead thread
+                elif was_idle: pbs_wake(b["id"])
+            self._json(200, {"clusters": out, "pbs": [pbs_public(b) for b in items]})
+
+        # Grupos de respaldo de un PBS (último snapshot, cantidad y verificación). / EN: A PBS's backup groups.
+        elif re.fullmatch(r"/api/pbs/[a-zA-Z0-9\-]+/groups", path):
+            pid = path.split("/")[3]
+            b = next((x for x in load_pbs() if x["id"] == pid), None)
+            if not b: return self._json(404, {"error": "Not found"})
+            st = {} if auth.paused(b) else (_pbs.get(pid) or {})
+            self._json(200, {"groups": st.get("groups") or [], "ts": st.get("groups_ts"), "error": (st.get("errors") or {}).get("groups")})
 
         # Diagnóstico de un cluster: reinicios (con «oleadas») y SMART de los discos. Parámetro: ?id=<cluster>.
         # EN: Diagnostics of a cluster: reboots (with "waves") and disk SMART. Parameter: ?id=<cluster>.
@@ -1422,20 +1582,20 @@ class H(auth.Audited, BaseHTTPRequestHandler):
 
         # Pausar o reanudar un cluster: {"paused": true|false} (solo admin). No toca el token ni la huella fijada.
         # EN: Pause or resume a cluster (admin only). The token and the pinned fingerprint are left alone.
-        m = re.fullmatch(r"/api/clusters/([a-zA-Z0-9\-]+)/pause", path)
+        m = re.fullmatch(r"/api/(clusters|pbs)/([a-zA-Z0-9\-]+)/pause", path)
         if m:
             if not auth.check_permission(tok, "pve", "admin"):
                 return self._json(403 if auth.check_permission(tok, "pve", "readonly") else 401, {"error": "Admin permission required"})
             if not isinstance(body.get("paused"), bool): return self._json(400, {"error": "paused must be true or false"})
+            k = _kind(m.group(1))
             with _cl_lock:
-                clusters = load_clusters()
-                c = next((x for x in clusters if x["id"] == m.group(1)), None)
+                clusters = k["load"]()
+                c = next((x for x in clusters if x["id"] == m.group(2)), None)
                 if not c: return self._json(404, {"error": "Not found"})
-                auth.set_paused(c, body["paused"]); save_clusters(clusters)
+                auth.set_paused(c, body["paused"]); k["save"](clusters)
             log.info(f"[{c['name']}] " + ("paused" if body["paused"] else "resumed"))
-            ensure_poller(c)
-            cc = _cache.get(c["id"])
-            if cc: cc.wake.set()                     # stops at once, or reads at once when resumed
+            k["start"](c)
+            k["wake"](c["id"])                       # stops at once, or reads at once when resumed
             return self._json(200, {"cluster": {**{k: v for k, v in c.items() if k != "token_value"}, "paused": auth.paused(c)}})
 
         # Ajustes de respaldos de un cluster: antigüedad máxima (horas) y VMs/CTs que se ignoran.
@@ -1465,10 +1625,11 @@ class H(auth.Audited, BaseHTTPRequestHandler):
         # veces en la página). Rechaza host:puerto duplicado y nunca devuelve el token.
         # EN: Add a cluster: validates the fields and REQUIRES the certificate fingerprint confirmed by the user (the "Test" two-step
         #     flow on the page). Rejects a duplicate host:port and never returns the token.
-        if path == "/api/clusters":
+        if path in ("/api/clusters", "/api/pbs"):
             if not auth.check_permission(tok, "pve", "admin"):
                 return self._json(403, {"error": "Admin permission required"})
-            try: f = cluster_fields(body)
+            k = _kind(path.rsplit("/", 1)[1])
+            try: f = cluster_fields(body, default_port=k["port"])
             except ValueError as e: return self._json(400, {"error": str(e)})
             fp = _fp_norm(body.get("fingerprint"))
             if not fp:
@@ -1477,12 +1638,12 @@ class H(auth.Audited, BaseHTTPRequestHandler):
             host, port = f["host"], f["port"]
             cluster = {"id": str(uuid.uuid4()), **f, "verify_ssl": False, "fingerprint": fp}
             with _cl_lock:
-                clusters = load_clusters()
+                clusters = k["load"]()
                 if any(c["host"]==host and c.get("port")==port for c in clusters):
                     return self._json(409, {"error": "That host:port already exists"})
                 clusters.append(cluster)
-                save_clusters(clusters)
-            ensure_poller(cluster)
+                k["save"](clusters)
+            k["start"](cluster)
             # never echo the API token back
             self._json(201, {"cluster": {k: v for k, v in cluster.items() if k != "token_value"}})
 
@@ -1492,27 +1653,26 @@ class H(auth.Audited, BaseHTTPRequestHandler):
         # EN: Edit a cluster: name, host, port, user and token (an empty secret keeps the stored one). If host or port change the
         #     confirmed fingerprint is required again ("Test"); otherwise the pinned one is kept (or the confirmed one adopted).
         #     The poller and the other threads pick up the new data on their next pass. Never returns the token.
-        elif re.match(r'^/api/clusters/[a-zA-Z0-9\-]+$', path):
+        elif re.match(r'^/api/(clusters|pbs)/[a-zA-Z0-9\-]+$', path):
             if not auth.check_permission(tok, "pve", "admin"):
                 return self._json(403, {"error": "Admin permission required"})
-            cid = path.split("/")[3]
+            k, cid = _kind(path.split("/")[2]), path.split("/")[3]
             with _cl_lock:
-                clusters = load_clusters()
+                clusters = k["load"]()
                 c = next((x for x in clusters if x["id"] == cid), None)
                 if not c: return self._json(404, {"error": "Not found"})
-                try: f = cluster_fields(body, c)
+                try: f = cluster_fields(body, c, k["port"])
                 except ValueError as e: return self._json(400, {"error": str(e)})
                 fp = _fp_norm(body.get("fingerprint"))
-                moved = (f["host"], f["port"]) != (c["host"], c.get("port", 8006))
+                moved = (f["host"], f["port"]) != (c["host"], c.get("port", k["port"]))
                 if moved and not fp:
                     return self._json(400, {"error": "Certificate fingerprint required: run Test and confirm it"})
                 if any(x["id"] != cid and x["host"] == f["host"] and x.get("port") == f["port"] for x in clusters):
                     return self._json(409, {"error": "That host:port already exists"})
                 c.update(f)
                 if fp: c["fingerprint"] = fp
-                save_clusters(clusters)
-            cc = _cache.get(cid)
-            if cc: cc.wake.set()
+                k["save"](clusters)
+            k["wake"](cid)
             self._json(200, {"cluster": {k: v for k, v in c.items() if k != "token_value"}})
 
         # Paso 1 del alta: devuelve la huella del certificado que presenta el servidor (no se envía ningún token).
@@ -1533,16 +1693,16 @@ class H(auth.Audited, BaseHTTPRequestHandler):
         # vea; con huella la guarda solo si coincide con la que el servidor presenta en ese momento.
         # EN: Pin the certificate of an already existing cluster in two steps: without a fingerprint it returns the current one so the user
         #     can see it; with a fingerprint it saves it only if it matches what the server presents at that moment.
-        elif re.match(r'^/api/clusters/[a-zA-Z0-9\-]+/pin$', path):
+        elif re.match(r'^/api/(clusters|pbs)/[a-zA-Z0-9\-]+/pin$', path):
             if not auth.check_permission(tok, "pve", "admin"):
                 return self._json(403, {"error": "Admin permission required"})
-            cid = path.split("/")[3]
+            k, cid = _kind(path.split("/")[2]), path.split("/")[3]
             with _cl_lock:
-                clusters = load_clusters()
+                clusters = k["load"]()
                 c = next((x for x in clusters if x["id"] == cid), None)
             if not c: return self._json(404, {"error": "Not found"})
             try:
-                cur = fetch_fingerprint(c["host"], c.get("port", 8006))
+                cur = fetch_fingerprint(c["host"], c.get("port", k["port"]))
             except Exception as e:  # noqa: BLE001 - error de la petición: se responde sin caer / request error: answered without crashing
                 return self._json(200, {"ok": False, "error": str(e)})
             want = _fp_norm(body.get("fingerprint"))
@@ -1551,10 +1711,11 @@ class H(auth.Audited, BaseHTTPRequestHandler):
             if want != cur:
                 return self._json(409, {"error": "The certificate changed since you looked at it"})
             with _cl_lock:
-                clusters = load_clusters()
+                clusters = k["load"]()
                 for x in clusters:
                     if x["id"] == cid: x["fingerprint"] = cur
-                save_clusters(clusters)
+                k["save"](clusters)
+            k["wake"](cid)
             self._json(200, {"ok": True, "pinned": True})
 
         # Prueba de conexión (con la huella fijada) sin guardar el cluster: devuelve la versión y la cantidad de nodos.
@@ -1569,11 +1730,19 @@ class H(auth.Audited, BaseHTTPRequestHandler):
             user  = str(body.get("user","")).strip()
             tname = str(body.get("token_name","")).strip()
             tval  = str(body.get("token_value","")).strip()
+            is_pbs = body.get("kind") == "pbs"
             if not tval and body.get("id"):           # editing: an empty secret means the stored one / editando: secreto vacío = el guardado
-                tval = next((x["token_value"] for x in load_clusters() if x["id"] == body.get("id")), "")
+                tval = next((x["token_value"] for x in (load_pbs() if is_pbs else load_clusters()) if x["id"] == body.get("id")), "")
             try:
                 fp = _fp_norm(body.get("fingerprint"))
                 if not fp: return self._json(400, {"error": "Certificate fingerprint required"})
+                if is_pbs:                            # PBS: versión y cantidad de datastores / version and number of datastores
+                    client = PBSClient(host, port, user, tname, tval, fingerprint=fp)
+                    try:
+                        v = client.get("/version").get("data") or {}
+                        n = len(client.get("/status/datastore-usage").get("data") or [])
+                    finally: client.close()
+                    return self._json(200, {"ok": True, "version": str(v.get("version", ""))[:20], "datastores": n})
                 client = PVEClient(host, port, user, tname, tval, fingerprint=fp)
                 ver    = client.version()
                 nodes  = client.nodes()
@@ -1593,14 +1762,15 @@ class H(auth.Audited, BaseHTTPRequestHandler):
         tok  = self._tok()
         if not auth.check_permission(tok, "pve", "admin"):
             return self._json(403, {"error": "Admin permission required"})
-        m = re.match(r'^/api/clusters/([a-zA-Z0-9\-]+)$', path)
+        m = re.match(r'^/api/(clusters|pbs)/([a-zA-Z0-9\-]+)$', path)
         if not m: return self._json(400, {"error": "Invalid ID"})
+        k = _kind(m.group(1))
         with _cl_lock:
-            clusters = load_clusters()
-            new = [c for c in clusters if c["id"] != m.group(1)]
+            clusters = k["load"]()
+            new = [c for c in clusters if c["id"] != m.group(2)]
             if len(new) == len(clusters): return self._json(404, {"error": "Not found"})
-            save_clusters(new)
-        remove_poller(m.group(1))
+            k["save"](new)
+        k["remove"](m.group(2))
         self._json(200, {"ok": True})
 
 # Arranque: completa el permiso «pve» de usuarios antiguos (una vez), lanza los hilos de consulta y sirve en loopback.
