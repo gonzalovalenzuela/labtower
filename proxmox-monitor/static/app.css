@@ -158,6 +158,8 @@ input:focus{border-color:var(--pve);box-shadow:0 0 0 3px var(--pve-dim);backgrou
 input.err{border-color:var(--red)}
 .hint{font-size:11px;color:var(--text-dim)}
 .two-col{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+/* Host / IP a lo ancho y puerto angosto, para que quepa un hostname completo / EN: wide Host / IP and narrow port, so a full hostname fits */
+.host-port{display:grid;grid-template-columns:minmax(0,1fr) 104px;gap:10px}
 .btn-primary{background:var(--pve);color:#fff;border:none;border-radius:var(--r-sm);font-family:var(--sans);font-size:13px;font-weight:600;padding:9px;cursor:pointer;transition:all .15s;width:100%}
 .btn-primary:hover{background:#c44f00}
 .btn-primary:disabled{opacity:.5;cursor:not-allowed}
