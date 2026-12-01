@@ -1,5 +1,19 @@
 # Changelog
 
+## 2.1.10f — 2026-12-01
+
+### Proxmox Monitor
+- **Nuevo:** Proxmox Backup Server como entrada propia (botón «Agregar cluster o PBS», puerto 8007, token con rol Audit sobre `/`).
+- **Nuevo:** por cada PBS: estado del servidor, datastores (uso, deduplicación y fecha estimada de lleno), trabajos de GC, verificación, poda y sincronización, y grupos de respaldo con último snapshot, cantidad, tamaño y verificación.
+- **Nuevo:** avisos por datastore al 80 % / 90 %, trabajo fallido, verificación fallida y PBS sin conexión, en el Resumen y en la línea de tiempo.
+
+### Resumen
+- **Nuevo:** la tarjeta de Proxmox muestra los PBS y sus avisos.
+- **Nuevo:** métrica «Uso de datastore PBS» en las reglas de alerta.
+
+### Respaldo
+- **Cambio:** `pbs.json` entra en el respaldo y se conserva en las actualizaciones.
+
 ## 2.1.10e — 2026-11-27
 
 ### Resumen
