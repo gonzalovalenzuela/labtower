@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.1.10h — 2026-12-03
+
+### VPN Monitor
+- **Nuevo:** Pritunl como fuente, leído por su API con el token y el secreto de un administrador dedicado (sin Super User). Muestra todos los usuarios, conectados o no, con organización, dispositivo, plataforma, IP real y virtual, y desde cuándo están conectados.
+- **Nuevo:** el certificado de Pritunl se fija por su huella SHA-256: «Probar» la muestra primero, sin enviar el token, y se comprueba antes de cada consulta.
+
 ## 2.1.10g — 2026-12-03
 
 ### VPN Monitor
