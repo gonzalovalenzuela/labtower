@@ -9,8 +9,8 @@ VPN Monitor — clientes conectados a Tailscale, OpenVPN, WireGuard y Pritunl / 
 #   openvpn    el archivo de estado del servidor OpenVPN, leído por SSH: nombre (CN), IP real y virtual, bytes y «conectado desde».
 #   wireguard  «wg show all dump», leído por SSH: peers, último handshake, endpoint y bytes. WireGuard no tiene usuarios: se muestra un alias
 #              que se define aquí (clave pública → nombre). Un peer cuenta como conectado si su último handshake tiene menos de 3 minutos.
-#   pritunl    API de Pritunl (token y secreto de un administrador con API, certificado fijado por su huella): usuarios de cada organización,
-#              conectados o no, con dispositivo, plataforma, IP real y virtual (ver pritunl.py).
+#   pritunl    una consulta fija de solo lectura a su MongoDB local con mongosh, por SSH (sirve con la versión gratuita): usuarios de cada
+#              organización, conectados o no, con dispositivo, plataforma, IP real y virtual (ver pritunl.py).
 #
 # SSH: LabTower genera una llave propia (ed25519, solo para este módulo) que se instala en el servidor VPN. Lo recomendable es restringirla
 # con «command="…"» en authorized_keys para que solo pueda leer ese dato. El comando que se ejecuta es fijo (nunca viene del navegador).
@@ -20,9 +20,10 @@ VPN Monitor — clientes conectados a Tailscale, OpenVPN, WireGuard y Pritunl / 
 # sesiones). Los eventos «conectó / se desconectó» salen en la línea de tiempo del Resumen.
 # EN: VPN Monitor (port 8089): shows who is connected to each VPN, since when and how much traffic. Read-only.
 #     Sources: tailscale (API, read-only key), openvpn (server status file over SSH), wireguard ("wg show all dump" over SSH; peers get an alias
-#     defined here; connected = last handshake under 3 minutes), pritunl (API with an administrator's token and secret, pinned certificate:
-#     users of every organization, online or not, with device, platform, real and virtual IP; see pritunl.py). SSH uses an own ed25519 key for this module, ideally restricted with command="…"
-#     in authorized_keys; the command is fixed (never from the browser); the server host key is accepted once and then enforced.
+#     defined here; connected = last handshake under 3 minutes), pritunl (one fixed read-only mongosh query to its local MongoDB over SSH,
+#     works with the free edition: users of every organization, online or not, with device, platform, real and virtual IP; see pritunl.py).
+#     SSH uses an own ed25519 key for this module, ideally restricted with command="…" in authorized_keys; the command is fixed (never from
+#     the browser); the server host key is accepted once and then enforced.
 #     Sessions: the module records when each client was seen connected / gone (vpn.json = servers, state.json = sessions); connect / disconnect
 #     events go to the Overview timeline.
 import json
@@ -78,9 +79,9 @@ logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(me
 log = logging.getLogger("vpn")
 
 TYPES    = ("tailscale", "openvpn", "wireguard", "pritunl")
-SECRETS  = ("api_key", "api_token", "api_secret")
-PRITUNL_ONLY = ("api_token", "api_secret", "fingerprint")
-SSH_TYPES = ("openvpn", "wireguard")
+SECRETS  = ("api_key",)
+SSH_TYPES = ("openvpn", "wireguard", "pritunl")      # se leen por SSH / read over SSH
+TRAFFIC_TYPES = ("openvpn", "wireguard")             # entregan bytes por cliente / give bytes per client
 _vpn_lock = threading.RLock()
 _state_lock = threading.RLock()
 
@@ -150,12 +151,11 @@ def validate(body: dict, current=None) -> dict:
             cfg["api_key"] = k
         if not cfg.get("api_key"): raise ValueError("API key required")
         cfg["timeout"] = _to(10)
-        for k in ("host", "port", "ssh_user", "use_sudo", "status_path", "aliases") + PRITUNL_ONLY: cfg.pop(k, None)
+        for k in ("host", "port", "ssh_user", "use_sudo", "status_path", "aliases", "mongo_uri"): cfg.pop(k, None)
         return cfg
     host = str(body.get("host", cfg.get("host", "")) or "").strip()
     if not host or host.startswith("-") or not auth.valid_target(host): raise ValueError("Invalid host (this machine and link-local addresses are not allowed)")
     cfg["host"] = host
-    if typ == "pritunl": return _validate_pritunl(body, cfg, current, _to(10))
     try: port = int(body.get("port", cfg.get("port", 22)))
     except (TypeError, ValueError): raise ValueError("Invalid port")
     if not 1 <= port <= 65535: raise ValueError("Invalid port")
@@ -163,49 +163,30 @@ def validate(body: dict, current=None) -> dict:
     user = str(body.get("ssh_user", cfg.get("ssh_user", "")) or "").strip()
     if not re.fullmatch(r"[a-z_][a-z0-9_.-]{0,31}", user): raise ValueError("Invalid SSH user")
     cfg["ssh_user"] = user
-    cfg["use_sudo"] = bool(body.get("use_sudo", cfg.get("use_sudo", False)))
+    cfg["use_sudo"] = typ != "pritunl" and bool(body.get("use_sudo", cfg.get("use_sudo", False)))   # mongosh no necesita root / needs no root
     cfg["timeout"] = _to(10)
-    if typ == "openvpn":
+    if typ == "pritunl":
+        uri = str(body.get("mongo_uri", cfg.get("mongo_uri", pritunl.DEFAULT_URI)) or pritunl.DEFAULT_URI).strip()
+        if not pritunl.valid_uri(uri): raise ValueError("Invalid MongoDB URI (mongodb://host[:port]/database, without credentials)")
+        cfg["mongo_uri"] = uri
+        cfg.pop("status_path", None); cfg.pop("aliases", None)
+    elif typ == "openvpn":
         sp = str(body.get("status_path", cfg.get("status_path", DEFAULT_OVPN_STATUS)) or DEFAULT_OVPN_STATUS).strip()
         if not re.fullmatch(r"/[A-Za-z0-9_./-]{1,200}", sp) or ".." in sp: raise ValueError("Invalid status file path")
         cfg["status_path"] = sp
-        cfg.pop("aliases", None)
+        cfg.pop("aliases", None); cfg.pop("mongo_uri", None)
     else:
         if "aliases" in body:
             if not isinstance(body["aliases"], str): raise ValueError("Invalid aliases")
             cfg["aliases"] = parse_aliases(body["aliases"])
         cfg.setdefault("aliases", {})
-        cfg.pop("status_path", None)
-    for k in ("tailnet", "api_key") + PRITUNL_ONLY: cfg.pop(k, None)
-    return cfg
-
-# Pritunl: puerto web (443), token y secreto (vacíos = conservar los guardados) y la huella confirmada con «Probar». Si cambian host o
-# puerto se exige una huella nueva; si no, se conserva la fijada (o se adopta la recién confirmada, así se acepta un certificado nuevo).
-# EN: Pritunl: web port (443), token and secret (empty = keep the stored ones) and the fingerprint confirmed with "Test". If host or port
-#     change a new fingerprint is required; otherwise the pinned one is kept (or the newly confirmed one adopted: how a new certificate is accepted).
-def _validate_pritunl(body: dict, cfg: dict, current, timeout: int) -> dict:
-    try: port = int(body.get("port", cfg.get("port", pritunl.DEFAULT_PORT)))
-    except (TypeError, ValueError): raise ValueError("Invalid port")
-    if not 1 <= port <= 65535: raise ValueError("Invalid port")
-    cfg["port"], cfg["timeout"] = port, timeout
-    for k in ("api_token", "api_secret"):
-        v = body.get(k)
-        if v in (None, ""): continue
-        v = str(v).strip()
-        if not pritunl.valid_secret(v): raise ValueError("Invalid API " + k[4:])
-        cfg[k] = v
-    if not cfg.get("api_token") or not cfg.get("api_secret"): raise ValueError("API token and secret required")
-    fp = pritunl.fp_norm(body.get("fingerprint"))
-    if fp: cfg["fingerprint"] = fp
-    elif current is None or (current.get("host"), current.get("port")) != (cfg["host"], port) or not pritunl.fp_norm(cfg.get("fingerprint")):
-        raise ValueError("Certificate fingerprint required: press Test and confirm it")
-    for k in ("tailnet", "api_key", "ssh_user", "use_sudo", "status_path", "aliases"): cfg.pop(k, None)
+        cfg.pop("status_path", None); cfg.pop("mongo_uri", None)
+    cfg.pop("tailnet", None); cfg.pop("api_key", None)
     return cfg
 
 def public(n: dict) -> dict:
-    out = {k: v for k, v in n.items() if k not in SECRETS and k != "fingerprint"}
+    out = {k: v for k, v in n.items() if k not in SECRETS}
     for k in SECRETS: out["has_" + k] = bool(n.get(k))
-    if n.get("type") == "pritunl": out["pinned"] = bool(pritunl.fp_norm(n.get("fingerprint")))
     if "aliases" in out: out["aliases_text"] = aliases_text(out.pop("aliases"))
     return out
 
@@ -345,12 +326,12 @@ def fetch_tailscale(cfg: dict, now: float) -> list:
 def collect(cfg: dict) -> dict:
     now = time.time(); typ = cfg["type"]
     if typ == "tailscale": cl = fetch_tailscale(cfg, now)
-    elif typ == "pritunl": cl = pritunl.fetch(cfg)
+    elif typ == "pritunl": cl = pritunl.parse(ssh_run(cfg, pritunl.command(cfg["mongo_uri"])))
     elif typ == "openvpn": cl = parse_openvpn(ssh_run(cfg, _sudo(cfg) + "cat " + cfg["status_path"]))
     else: cl = parse_wireguard(ssh_run(cfg, _sudo(cfg) + CMD_WG), cfg.get("aliases") or {}, now)
     return {"ts": int(now), "clients": cl, "online": sum(1 for c in cl if c["online"]), "total": len(cl),
-            "rx": sum(c["rx"] for c in cl if c.get("rx") and c["online"]) if typ in SSH_TYPES else None,
-            "tx": sum(c["tx"] for c in cl if c.get("tx") and c["online"]) if typ in SSH_TYPES else None}
+            "rx": sum(c["rx"] for c in cl if c.get("rx") and c["online"]) if typ in TRAFFIC_TYPES else None,
+            "tx": sum(c["tx"] for c in cl if c.get("tx") and c["online"]) if typ in TRAFFIC_TYPES else None}
 
 def test_connection(cfg: dict) -> dict:
     s = collect(cfg)
@@ -580,7 +561,7 @@ class H(auth.Audited, BaseHTTPRequestHandler):
             return self._json(200, {"vpn": out})
         if path == "/api/ssh-key":
             if not auth.check_permission(tok, "vpn", "admin"): return self._json(403, {"error": "Admin permission required"})
-            return self._json(200, {"public_key": ssh_pub()})
+            return self._json(200, {"public_key": ssh_pub(), "pritunl_cmd": pritunl.TEMPLATE})
         # Datos de la IP pública de un cliente (nombre inverso, RDAP y GeoIP), para la tarjeta que aparece al pasar el ratón por la IP.
         # EN: Data of a client's public IP (reverse name, RDAP and GeoIP), for the card shown when hovering the IP.
         if path == "/api/ipinfo":
@@ -628,7 +609,7 @@ class H(auth.Audited, BaseHTTPRequestHandler):
         # Crea la llave SSH del módulo (si no existe) y devuelve la pública para instalarla en el servidor VPN.
         # EN: Create the module's SSH key (if missing) and return the public key to install on the VPN server.
         if path == "/api/ssh-key":
-            try: return self._json(200, {"public_key": ssh_keygen()})
+            try: return self._json(200, {"public_key": ssh_keygen(), "pritunl_cmd": pritunl.TEMPLATE})
             except (RuntimeError, OSError, subprocess.SubprocessError) as e: return self._json(500, {"error": str(e)[:160]})
 
         if path == "/api/vpn":
@@ -642,20 +623,6 @@ class H(auth.Audited, BaseHTTPRequestHandler):
                 items.append(cfg); save_vpn(items)
             ensure_poller(cfg)
             return self._json(201, {"vpn": public(cfg)})
-
-        # Paso 1 del alta de Pritunl: la huella del certificado que presenta el servidor (no se envía el token), para que el
-        # administrador la compare antes de confiar en ella.
-        # EN: Step 1 of adding Pritunl: the fingerprint of the certificate the server presents (no token sent), so the administrator
-        #     can compare it before trusting it.
-        if path == "/api/fingerprint":
-            host = str(body.get("host", "")).strip()
-            try: port = int(body.get("port", pritunl.DEFAULT_PORT))
-            except (TypeError, ValueError): return self._json(400, {"error": "Invalid port"})
-            if not host or host.startswith("-") or not auth.valid_target(host) or not 1 <= port <= 65535: return self._json(400, {"error": "Invalid host or port"})
-            if not _test_gate.acquire(blocking=False): return self._json(429, {"error": "Too many tests at once"})
-            try: return self._json(200, {"ok": True, "fingerprint": pritunl.fp_fmt(pritunl.fetch_fingerprint(host, port))})
-            except pritunl.PritunlError as e: return self._json(200, {"ok": False, "error": str(e)[:200]})
-            finally: _test_gate.release()
 
         if path == "/api/test":
             cur = next((x for x in load_vpn() if x["id"] == body.get("id")), None) if body.get("id") else None

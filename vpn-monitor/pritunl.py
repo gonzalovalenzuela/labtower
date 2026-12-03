@@ -1,122 +1,44 @@
 """
-VPN Monitor — lectura de Pritunl por su API REST: organizaciones y usuarios, con las conexiones activas de cada uno (dispositivo, plataforma,
-IP real y virtual, «conectado desde»). Solo se hacen GET a /organization y /user/<org>.
-La API firma cada petición con HMAC-SHA256 (token y secreto de un administrador con «API» habilitada). Pritunl no tiene administradores de
-solo lectura: se recomienda uno dedicado sin «super user».
-El certificado suele ser autofirmado: se fija su huella SHA-256 (confirmada por el administrador con «Probar») y se comprueba al abrir la
-conexión, antes de enviar el token.
-EN: VPN Monitor — reading Pritunl through its REST API: organizations and users, with each one's active connections (device, platform,
-    real and virtual IP, "connected since"). Only GETs to /organization and /user/<org>.
-    The API signs every request with HMAC-SHA256 (token and secret of an administrator with "API" enabled). Pritunl has no read-only
-    administrators: a dedicated one without "super user" is recommended.
-    The certificate is usually self-signed: its SHA-256 fingerprint is pinned (confirmed by the administrator with "Test") and checked
-    when the connection opens, before the token is sent.
+VPN Monitor — lectura de Pritunl por SSH: una consulta fija de solo lectura a su MongoDB local con mongosh (sirve con la versión gratuita,
+que no permite tokens de API). Se piden solo los campos necesarios: de los usuarios id, nombre, organización, deshabilitado y última
+actividad (nunca llaves, PIN ni secretos OTP); de las conexiones activas usuario, dispositivo, plataforma, IP real y virtual y «conectado desde».
+EN: VPN Monitor — reading Pritunl over SSH: one fixed read-only query to its local MongoDB with mongosh (works with the free edition, which
+    has no API tokens). Only the needed fields are requested: for users id, name, organization, disabled and last activity (never keys,
+    PIN or OTP secrets); for active connections user, device, platform, real and virtual IP and "connected since".
 """
-import base64
-import hashlib
-import hmac
-import http.client
 import json
 import re
-import socket
-import ssl
-import time
-import urllib.parse
-import uuid
 
-DEFAULT_PORT = 443
-MAX_BODY     = 8 << 20           # respuesta más grande aceptada / largest answer accepted
-MAX_ORGS     = 50
-MAX_USERS    = 2000              # filas en total / rows in total
-_TOKEN       = re.compile(r"[A-Za-z0-9_-]{8,256}")
-_ID          = re.compile(r"[A-Za-z0-9]{1,64}")
+DEFAULT_URI = "mongodb://localhost:27017/pritunl"
+MAX_ROWS    = 2000
+# URI sin credenciales (irían a la vista de «ps» y a authorized_keys): host, puerto opcional y base.
+# EN: URI without credentials (they would show in "ps" and authorized_keys): host, optional port and database.
+_URI = re.compile(r"mongodb://[A-Za-z0-9.-]{1,253}(:\d{1,5})?/[A-Za-z0-9_-]{1,64}")
 
-class PritunlError(RuntimeError):
-    pass
+# Consulta en JavaScript de mongosh. Sin comillas simples ni dobles (los textos van entre `…`), para que quepa intacta entre comillas simples
+# en la línea de comandos y entre comillas dobles en el command="…" de authorized_keys.
+# EN: mongosh JavaScript query. No single or double quotes (strings use `…`), so it fits as-is inside single quotes on the command line and
+#     inside double quotes in the command="…" of authorized_keys.
+_JS = ("const o={};db.organizations.find({},{name:1}).forEach(x=>{o[x._id.toString()]=x.name});"
+       "const t=v=>v instanceof Date?Math.floor(v.getTime()/1000):typeof v===`number`?v:null;"
+       f"const u=db.users.find({{type:`client`}},{{name:1,org_id:1,disabled:1,last_active:1}}).limit({MAX_ROWS}).toArray()"
+       ".map(x=>({id:x._id.toString(),name:x.name,org:o[String(x.org_id)]||null,disabled:!!x.disabled,last:t(x.last_active)}));"
+       "const c=db.clients.find({},{user_id:1,device_name:1,platform:1,real_address:1,virt_address:1,connected_since:1})"
+       f".limit({MAX_ROWS}).toArray()"
+       ".map(x=>({id:x._id.toString(),user:String(x.user_id),device:x.device_name||null,os:x.platform||null,ip:x.real_address||null,"
+       "virt:x.virt_address||null,since:t(x.connected_since)}));"
+       "print(JSON.stringify({users:u,clients:c}))")
 
-# ─── Huella del certificado / Certificate fingerprint ───────────────────────────
-def fp_norm(fp) -> str:
-    """Huella SHA-256 → 64 hex en minúscula ('' si no lo es). / EN: SHA-256 fingerprint → 64 lowercase hex ('' if it is not one)."""
-    h = re.sub(r"[^0-9a-fA-F]", "", fp).lower() if isinstance(fp, str) else ""
-    return h if len(h) == 64 else ""
+def valid_uri(uri) -> bool:
+    return isinstance(uri, str) and bool(_URI.fullmatch(uri))
 
-def fp_fmt(h: str) -> str:
-    """Pares hex en mayúscula separados por «:». / EN: Uppercase hex pairs separated by ":"."""
-    return ":".join(h[i:i + 2] for i in range(0, 64, 2)).upper()
+# Plantilla del comando remoto: la página la usa para mostrar la línea de authorized_keys. / EN: Remote command template (the page shows it).
+TEMPLATE = "mongosh --quiet {uri} --eval '" + _JS + "'"
 
-def _ctx():
-    c = ssl.create_default_context()
-    c.check_hostname = False
-    c.verify_mode = ssl.CERT_NONE      # nosec B501 - la identidad la da la huella fijada, comprobada antes de enviar nada / identity comes from the pinned fingerprint, checked before anything is sent
-    return c
-
-def fetch_fingerprint(host, port, timeout=8) -> str:
-    """Huella del certificado que presenta el servidor, sin enviar el token. / EN: Fingerprint of the presented certificate, no token sent."""
-    try:
-        with socket.create_connection((host, int(port)), timeout=timeout) as raw, _ctx().wrap_socket(raw, server_hostname=host) as tls:
-            der = tls.getpeercert(binary_form=True)
-    except ssl.SSLError as e: raise PritunlError(f"Pritunl: TLS error ({getattr(e, 'reason', None) or e})")
-    except OSError as e: raise PritunlError(f"Pritunl: {e}"[:160])
-    if not der: raise PritunlError("Pritunl: the server sent no certificate")
-    return hashlib.sha256(der).hexdigest()
-
-# ─── Firma de la API / API signature ───────────────────────────────────────────
-def auth_headers(token: str, secret: str, method: str, path: str, ts=None, nonce=None) -> dict:
-    """Cabeceras Auth-* de Pritunl: base64(HMAC-SHA256(secreto, «token&hora&nonce&MÉTODO&ruta»)).
-    EN: Pritunl Auth-* headers: base64(HMAC-SHA256(secret, "token&time&nonce&METHOD&path"))."""
-    ts = str(int(time.time()) if ts is None else ts)
-    nonce = nonce or uuid.uuid4().hex
-    msg = f"{token}&{ts}&{nonce}&{method.upper()}&{path}"
-    sig = base64.b64encode(hmac.new(secret.encode(), msg.encode(), hashlib.sha256).digest()).decode()
-    return {"Auth-Token": token, "Auth-Timestamp": ts, "Auth-Nonce": nonce, "Auth-Signature": sig}
-
-class Client:
-    """Una conexión HTTPS con la huella comprobada antes del primer envío. / EN: One HTTPS connection, fingerprint checked before sending."""
-    def __init__(self, cfg: dict):
-        self.cfg, self.conn = cfg, None
-        self.fp = fp_norm(cfg.get("fingerprint"))
-        if not self.fp: raise PritunlError("Pritunl: no pinned certificate; run Test and confirm the fingerprint")
-
-    def __enter__(self): return self
-    def __exit__(self, *a): self.close()
-    def close(self):
-        if self.conn:
-            try: self.conn.close()
-            except OSError: pass
-        self.conn = None
-
-    def _open(self):
-        c = http.client.HTTPSConnection(self.cfg["host"], int(self.cfg.get("port") or DEFAULT_PORT), timeout=int(self.cfg.get("timeout", 10)), context=_ctx())
-        try:
-            c.connect()
-            der = c.sock.getpeercert(binary_form=True) if c.sock else None
-        except ssl.SSLError as e:
-            c.close(); raise PritunlError(f"Pritunl: TLS error ({getattr(e, 'reason', None) or e})")
-        except OSError as e:
-            c.close(); raise PritunlError(f"Pritunl: {e}"[:160])
-        if not der or hashlib.sha256(der).hexdigest() != self.fp:
-            c.close()
-            raise PritunlError("Pritunl: the server's certificate changed (pinned fingerprint mismatch); nothing was sent. "
-                               "Edit the VPN and press Test to confirm the new one")
-        self.conn = c
-
-    def get(self, path: str):
-        if self.conn is None: self._open()
-        h = auth_headers(self.cfg["api_token"], self.cfg["api_secret"], "GET", path)
-        h.update({"Accept": "application/json", "User-Agent": "labtower-vpn"})
-        try:
-            self.conn.request("GET", path, headers=h)
-            r = self.conn.getresponse()
-            body = r.read(MAX_BODY + 1)
-        except (http.client.HTTPException, OSError) as e:
-            self.close(); raise PritunlError(f"Pritunl: {e}"[:160])
-        if r.status == 401:
-            raise PritunlError("Pritunl: unauthorized — check the token and secret, that the administrator has API access enabled "
-                               "and that both clocks are in sync")
-        if r.status >= 400: raise PritunlError(f"Pritunl: HTTP {r.status} on {path.split('/')[1]}")
-        if len(body) > MAX_BODY: raise PritunlError("Pritunl: answer too large")
-        try: return json.loads(body)
-        except ValueError: raise PritunlError("Pritunl: the answer is not JSON (is this the Pritunl web port?)")
+def command(uri: str) -> str:
+    """Comando remoto fijo (solo cambia la URI, ya validada). / EN: Fixed remote command (only the already validated URI changes)."""
+    if not valid_uri(uri): raise ValueError("Invalid MongoDB URI")
+    return TEMPLATE.replace("{uri}", uri, 1)
 
 # ─── Lectura / Reading ─────────────────────────────────────────────────────────
 def _s(x, n=80):
@@ -131,36 +53,35 @@ def _ip(x):
     m = re.fullmatch(r"(\d+\.\d+\.\d+\.\d+):\d+", a) or re.fullmatch(r"\[([^\]]+)\](?::\d+)?", a)
     return (m.group(1) if m else a) or None
 
-def parse_users(org: dict, users) -> list:
-    """Usuarios de una organización → filas: una por conexión activa, o una sola (desconectado) si no tiene ninguna.
-    EN: Users of an organization → rows: one per active connection, or a single one (offline) when there is none."""
-    out, oname = [], _s(org.get("name"), 60)
-    for u in users if isinstance(users, list) else []:
-        if not isinstance(u, dict) or u.get("type") not in (None, "client"): continue      # los usuarios «server» son enlaces / "server" users are links
+def _doc(text: str) -> dict:
+    """La última línea JSON de la salida (mongosh puede escribir avisos antes). / EN: The last JSON line (mongosh may print warnings first)."""
+    for ln in reversed(str(text or "").splitlines()):
+        ln = ln.strip()
+        if ln.startswith("{"):
+            try: d = json.loads(ln)
+            except ValueError: break
+            if isinstance(d, dict) and isinstance(d.get("users"), list) and isinstance(d.get("clients"), list): return d
+            break
+    raise ValueError("Pritunl: unexpected answer from mongosh (is the MongoDB URI right?)")
+
+def parse(text: str) -> list:
+    """Salida de la consulta → filas: una por conexión activa, o una sola (desconectado) por usuario sin conexiones.
+    EN: Query output → rows: one per active connection, or a single one (offline) for a user without connections."""
+    d, out = _doc(text), []
+    conns: dict = {}
+    for c in d["clients"]:
+        if isinstance(c, dict) and c.get("user"): conns.setdefault(str(c["user"]), []).append(c)
+    for u in d["users"]:
+        if not isinstance(u, dict): continue
         uid, name = _s(u.get("id"), 64), _s(u.get("name"), 80) or "?"
-        base = {"name": name, "id": name, "user": oname, "disabled": bool(u.get("disabled")), "rx": None, "tx": None,
-                "last": _epoch(u.get("last_active"))}
-        conns = [s for s in (u.get("servers") or []) if isinstance(s, dict) and s.get("status") is True]
-        for s in conns:
-            out.append({**base, "key": f"{uid}:{_s(s.get('id'), 64)}", "online": True, "ip": _ip(s.get("real_address")),
-                        "virtual": _s(s.get("virt_address"), 64) or None, "device": _s(s.get("device_name"), 60),
-                        "os": _s(s.get("platform"), 30), "since": _epoch(s.get("connected_since"))})
-        if not conns:
+        base = {"name": name, "id": name, "user": _s(u.get("org"), 60), "disabled": bool(u.get("disabled")), "rx": None, "tx": None,
+                "last": _epoch(u.get("last"))}
+        cl = conns.get(uid) or []
+        for c in cl:
+            out.append({**base, "key": f"{uid}:{_s(c.get('id'), 64)}", "online": True, "ip": _ip(c.get("ip")),
+                        "virtual": _s(c.get("virt"), 64).split("/")[0] or None, "device": _s(c.get("device"), 60),
+                        "os": _s(c.get("os"), 30), "since": _epoch(c.get("since"))})
+        if not cl:
             out.append({**base, "key": uid or name, "online": False, "ip": None, "virtual": None, "device": "", "os": "", "since": None})
-    return out
-
-def fetch(cfg: dict) -> list:
-    """Todas las organizaciones y sus usuarios. / EN: Every organization and its users."""
-    with Client(cfg) as c:
-        orgs = c.get("/organization")
-        if not isinstance(orgs, list): raise PritunlError("Pritunl: unexpected answer from /organization")
-        out = []
-        for o in orgs[:MAX_ORGS]:
-            oid = _s(o.get("id") if isinstance(o, dict) else "", 64)
-            if not _ID.fullmatch(oid): continue
-            out += parse_users(o, c.get("/user/" + urllib.parse.quote(oid, safe="")))
-            if len(out) >= MAX_USERS: break
-    return out[:MAX_USERS]
-
-def valid_secret(x) -> bool:
-    return isinstance(x, str) and bool(_TOKEN.fullmatch(x))
+        if len(out) >= MAX_ROWS: break
+    return out[:MAX_ROWS]

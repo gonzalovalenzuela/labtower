@@ -158,7 +158,6 @@ input:focus{border-color:var(--vpn);box-shadow:0 0 0 3px var(--vpn-dim);backgrou
 input.err{border-color:var(--red)}
 .hint{font-size:11px;color:var(--text-dim)}
 .two-col{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-.host-port{display:grid;grid-template-columns:minmax(0,1fr) 104px;gap:10px}
 .btn-primary{background:var(--vpn);color:#fff;border:none;border-radius:var(--r-sm);font-family:var(--sans);font-size:13px;font-weight:600;padding:9px;cursor:pointer;transition:all .15s;width:100%}
 .btn-primary:hover{background:#4f46e5}
 .btn-primary:disabled{opacity:.5;cursor:not-allowed}

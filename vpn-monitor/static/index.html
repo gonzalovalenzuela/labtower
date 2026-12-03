@@ -119,17 +119,6 @@
           <div class="field"><label data-i18n="fieldApiKey">API key</label><input type="password" id="f-api-key" autocomplete="new-password"><span class="secret-hint" id="h-api-key"></span></div>
         </div>
       </div>
-      <div id="pt-box" style="display:none;flex-direction:column;gap:12px">
-        <div class="host-port">
-          <div class="field"><label>Host / IP</label><input type="text" id="f-pt-host" placeholder="vpn.example.lan" autocomplete="off" data-on-change="fpReset"></div>
-          <div class="field"><label data-i18n="fieldPort">Port</label><input type="number" id="f-pt-port" value="443" min="1" max="65535" data-on-change="fpReset"></div>
-        </div>
-        <div class="two-col">
-          <div class="field"><label data-i18n="fieldApiToken">API token</label><input type="password" id="f-pt-token" autocomplete="new-password"><span class="secret-hint" id="h-pt-token"></span></div>
-          <div class="field"><label data-i18n="fieldApiSecret">API secret</label><input type="password" id="f-pt-secret" autocomplete="new-password"><span class="secret-hint" id="h-pt-secret"></span></div>
-        </div>
-        <span class="secret-hint" data-i18n="ptAdminHint"></span>
-      </div>
       <div id="ssh-box" style="display:none;flex-direction:column;gap:12px">
         <div class="two-col">
           <div class="field"><label>Host / IP</label><input type="text" id="f-host" placeholder="192.0.2.30" autocomplete="off"></div>
@@ -138,8 +127,9 @@
             <div class="field"><label data-i18n="fieldPort">Port</label><input type="number" id="f-port" value="22" min="1" max="65535"></div>
           </div>
         </div>
-        <div class="field"><label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="f-sudo" style="width:auto"><span data-i18n="fieldSudo">Run with sudo</span></label><span class="secret-hint" data-i18n="sudoHint"></span></div>
+        <div class="field" id="sudo-box"><label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="f-sudo" style="width:auto"><span data-i18n="fieldSudo">Run with sudo</span></label><span class="secret-hint" data-i18n="sudoHint"></span></div>
         <div class="field" id="ovpn-box"><label data-i18n="fieldStatusPath">Status file</label><input type="text" id="f-status-path" autocomplete="off"><span class="secret-hint" data-i18n="statusPathHint"></span></div>
+        <div class="field" id="pt-box"><label data-i18n="fieldMongoUri">MongoDB URI</label><input type="text" id="f-mongo-uri" autocomplete="off" data-on-change="typeChanged"><span class="secret-hint" data-i18n="mongoUriHint"></span></div>
         <div class="field" id="wg-box"><label data-i18n="fieldAliases">Peer names</label><textarea id="f-aliases" rows="4" style="width:100%;font-family:var(--mono);font-size:11px" placeholder="&lt;public key&gt; Name"></textarea><span class="secret-hint" data-i18n="aliasesHint"></span></div>
         <div class="vpn-sshbox" id="ssh-key-box">
           <b data-i18n="sshKeyTitle">SSH key of LabTower</b>
