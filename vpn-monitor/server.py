@@ -46,6 +46,9 @@ from urllib.parse import parse_qs, urlparse
 sys.path.insert(0, str(Path(__file__).parent.parent / "auth"))
 import auth
 
+sys.path.insert(0, str(Path(__file__).parent))   # módulos propios de VPN Monitor / VPN Monitor's own modules
+import iplookup
+
 HOST       = "127.0.0.1"
 PORT       = 8089
 STATIC_DIR = Path(__file__).parent / "static"
@@ -54,6 +57,7 @@ LEGACY_FILES = ()
 DATA_FILE  = DATA_DIR / "vpn.json"
 STATE_FILE = DATA_DIR / "state.json"
 LAST_FILE  = DATA_DIR / "last.json"      # last reading of each server: shown right after a restart, marked as stale
+IPINFO_FILE = DATA_DIR / "ipinfo.json"   # datos de las IPs públicas de los clientes (7 días) / public IP data of the clients (7 days)
 SSH_DIR    = DATA_DIR / "ssh"
 SSH_KEY    = SSH_DIR / "id_ed25519"
 KNOWN      = SSH_DIR / "known_hosts"
@@ -77,6 +81,16 @@ _state_lock = threading.RLock()
 # Los comandos remotos son fijos. / The remote commands are fixed.
 CMD_WG = "wg show all dump"
 DEFAULT_OVPN_STATUS = "/run/openvpn-server/status-server.log"
+
+_ipl = iplookup.Lookup(IPINFO_FILE, auth.read_json, auth.write_json, log)
+
+# IPs públicas que se ven ahora como IP real de algún cliente: solo esas se pueden consultar (el panel no sirve para buscar cualquier IP).
+# EN: Public IPs currently seen as the real IP of some client: only those can be looked up (the panel is not a lookup service for any IP).
+def known_ip(ip: str) -> bool:
+    for cc in list(_cache.values()):
+        for c in (cc.snap()["data"].get("clients") or []):
+            if c.get("ip") == ip: return True
+    return False
 
 def _num(x): return isinstance(x, (int, float)) and not isinstance(x, bool) and not math.isnan(x)
 
@@ -535,6 +549,14 @@ class H(auth.Audited, BaseHTTPRequestHandler):
         if path == "/api/ssh-key":
             if not auth.check_permission(tok, "vpn", "admin"): return self._json(403, {"error": "Admin permission required"})
             return self._json(200, {"public_key": ssh_pub()})
+        # Datos de la IP pública de un cliente (nombre inverso, RDAP y GeoIP), para la tarjeta que aparece al pasar el ratón por la IP.
+        # EN: Data of a client's public IP (reverse name, RDAP and GeoIP), for the card shown when hovering the IP.
+        if path == "/api/ipinfo":
+            ip = parse_qs(urlparse(self.path).query).get("ip", [""])[0].strip()
+            if not iplookup.is_public(ip): return self._json(400, {"error": "Not a public IP"})
+            if not known_ip(ip): return self._json(404, {"error": "Unknown IP"})
+            try: return self._json(200, _ipl.get(ip))
+            except ValueError as e: return self._json(400, {"error": str(e)})
         self._json(404, {"error": "Not found"})
 
     def do_POST(self):

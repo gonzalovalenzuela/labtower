@@ -3,6 +3,9 @@
    Todo se construye con textContent (nada de innerHTML): los datos de la red nunca se interpretan como HTML.
    EN: Card with Net Monitor data when hovering an IP (or host name).
    Usage: <span data-nethost="192.0.2.10">…</span>; with data-nethost-click a click (or tap on touch screens) opens / goes to the detail.
+   Con data-pubip="<IP pública>" la tarjeta muestra en cambio los datos de esa IP (nombre inverso, proveedor, red y ubicación aproximada)
+   que entrega api/ipinfo del propio módulo. EN: With data-pubip="<public IP>" the card shows that IP's data instead (reverse name, provider,
+   network and approximate location) from the module's own api/ipinfo.
    Everything is built with textContent (no innerHTML): network data is never parsed as HTML. */
 (function () {
   'use strict';
@@ -10,10 +13,14 @@
   var TX = {
     en: { online: 'Online', offline: 'Offline', type: 'Type', os: 'OS', vendor: 'Vendor', mac: 'MAC', latency: 'Latency', ports: 'Open ports',
           seen: 'Last seen', loading: 'Loading…', full: 'Full details in Net Monitor →', none: 'Not in Net Monitor yet', open: 'Open Net Monitor →',
-          noaccess: 'No access to Net Monitor', err: 'Could not load Net Monitor data', now: 'now', ago: ' ago', unknown: 'Unknown', manual: 'manual' },
+          noaccess: 'No access to Net Monitor', err: 'Could not load Net Monitor data', now: 'now', ago: ' ago', unknown: 'Unknown', manual: 'manual',
+          ptr: 'Reverse DNS', loc: 'Location', isp: 'Provider', asn: 'ASN', net: 'Network', owner: 'Registrant', rir: 'Registry',
+          geo: 'Approximate location (ipwho.is)', nodata: 'No data for this IP', piperr: 'Could not look up this IP' },
     es: { online: 'En línea', offline: 'Sin conexión', type: 'Tipo', os: 'SO', vendor: 'Fabricante', mac: 'MAC', latency: 'Latencia', ports: 'Puertos abiertos',
           seen: 'Visto', loading: 'Cargando…', full: 'Ver detalle completo en Net Monitor →', none: 'Aún no está en Net Monitor', open: 'Abrir Net Monitor →',
-          noaccess: 'Sin acceso a Net Monitor', err: 'No se pudieron cargar los datos de Net Monitor', now: 'ahora', ago: ' atrás', unknown: 'Desconocido', manual: 'manual' }
+          noaccess: 'Sin acceso a Net Monitor', err: 'No se pudieron cargar los datos de Net Monitor', now: 'ahora', ago: ' atrás', unknown: 'Desconocido', manual: 'manual',
+          ptr: 'Nombre inverso', loc: 'Ubicación', isp: 'Proveedor', asn: 'ASN', net: 'Red', owner: 'Titular', rir: 'Registro',
+          geo: 'Ubicación aproximada (ipwho.is)', nodata: 'Sin datos para esta IP', piperr: 'No se pudo consultar esta IP' }
   };
   var TYPES = {
     computer: ['💻', 'Computer', 'Computador'], phone: ['📱', 'Phone', 'Teléfono'], router: ['🌐', 'Router', 'Router'], switch: ['🔀', 'Switch', 'Switch'],
@@ -117,7 +124,45 @@
     }
     var a = el('a', 'pi-ipc-go', tx('full')); a.href = detailUrl(h.ip); box.appendChild(a);
   }
+  // ── IP pública / public IP (data-pubip): datos de api/ipinfo del módulo, guardados en memoria mientras la página esté abierta ──
+  // EN: public IP (data-pubip): data from the module's api/ipinfo, kept in memory while the page is open
+  var pub = {};
+  function loadPub(ip) {
+    if (pub[ip]) return pub[ip];
+    pub[ip] = fetch('api/ipinfo?ip=' + encodeURIComponent(ip), { credentials: 'same-origin', cache: 'no-store' }).then(function (r) {
+      return r.ok ? r.json() : null;
+    }).catch(function () { return null; }).then(function (d) { if (!d) delete pub[ip]; return d; });
+    return pub[ip];
+  }
+  function flag(cc) {
+    cc = String(cc || '').toUpperCase();
+    return /^[A-Z]{2}$/.test(cc) ? String.fromCodePoint(0x1F1E6 + cc.charCodeAt(0) - 65, 0x1F1E6 + cc.charCodeAt(1) - 65) + ' ' : '';
+  }
+  function fillPub(ip, d) {
+    var box = card; box.textContent = '';
+    box.appendChild(el('div', 'pi-ipc-title', ip));
+    if (!d) { box.appendChild(el('div', 'pi-ipc-msg', tx('piperr'))); return; }
+    var g = d.geo || {}, r = d.rdap || {}, n = 0;
+    function add(k, v, mono) { if (v) { box.appendChild(row(tx(k), v, mono)); n++; } }
+    add('ptr', d.ptr, true);
+    var loc = [g.city, g.region, g.country].filter(function (x, i, a) { return x && a.indexOf(x) === i; }).join(', ');
+    add('loc', loc ? flag(g.cc) + loc : '');
+    add('isp', g.isp || g.org || r.owner);
+    add('asn', g.asn ? 'AS' + g.asn + (g.org && g.org !== g.isp ? ' · ' + g.org : '') : '');
+    add('net', r.net ? r.net + (r.name ? ' · ' + r.name : '') : '', true);
+    add('owner', r.owner && r.owner !== (g.isp || g.org) ? r.owner + (r.country ? ' (' + r.country + ')' : '') : '');
+    add('rir', r.rir);
+    if (!n) { box.appendChild(el('div', 'pi-ipc-msg', tx('nodata'))); return; }
+    if (d.geo) box.appendChild(el('div', 'pi-ipc-note', tx('geo')));
+  }
   function show(target) {
+    var ip = target.getAttribute('data-pubip');
+    if (ip) {
+      cur = target; ensureCard(); card.textContent = ''; card.appendChild(el('div', 'pi-ipc-msg', tx('loading')));
+      card.className = 'pi-ipcard show'; place(target);
+      loadPub(ip).then(function (d) { if (cur !== target) return; fillPub(ip, d); place(target); });
+      return;
+    }
     var q = target.getAttribute('data-nethost'); if (!q) return;
     cur = target; ensureCard(); card.textContent = ''; card.appendChild(el('div', 'pi-ipc-msg', tx('loading')));
     card.className = 'pi-ipcard show'; place(target);
@@ -128,7 +173,10 @@
   // Esta misma máquina (127.x, ::1, localhost) nunca está en Net Monitor: no se le pone tarjeta ni enlace.
   // EN: This same machine (127.x, ::1, localhost) is never in Net Monitor: it gets no card and no link.
   function isLocal(q) { q = String(q || '').trim().toLowerCase().replace(/^\[|\]$/g, ''); return /^127\.\d{1,3}\.\d{1,3}\.\d{1,3}$/.test(q) || q === '::1' || q === 'localhost'; }
-  function tgt(n) { var t = n && n.closest ? n.closest('[data-nethost]') : null; return t && !isLocal(t.getAttribute('data-nethost')) ? t : null; }
+  function tgt(n) {
+    var t = n && n.closest ? n.closest('[data-nethost],[data-pubip]') : null;
+    return t && (t.hasAttribute('data-pubip') || !isLocal(t.getAttribute('data-nethost'))) ? t : null;
+  }
   var touch = window.matchMedia ? matchMedia('(hover: none)') : { matches: false };
 
   document.addEventListener('mouseover', function (e) {
@@ -152,7 +200,7 @@
     if (!t || (!touch.matches && !t.hasAttribute('data-nethost-click'))) { if (touch.matches) hide(); return; }
     e.preventDefault(); e.stopPropagation();
     if (touch.matches) { if (cur === t) hide(); else show(t); return; }   // táctil: el toque abre la tarjeta / touch: tap opens the card
-    var q = t.getAttribute('data-nethost');
+    var q = t.getAttribute('data-nethost'); if (!q) return;
     load().then(function (c) { var h = find(c.hosts, q); location.href = detailUrl(h ? h.ip : (/^\d{1,3}(\.\d{1,3}){3}$/.test(q) ? q : '')); });
   }, true);
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape') hide(); });

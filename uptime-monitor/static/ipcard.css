@@ -1,4 +1,4 @@
-[data-nethost]{text-decoration:underline dotted;text-decoration-color:currentColor;text-underline-offset:3px;text-decoration-thickness:1px}
+[data-nethost],[data-pubip]{text-decoration:underline dotted;text-decoration-color:currentColor;text-underline-offset:3px;text-decoration-thickness:1px}
 [data-nethost][data-nethost-click]{cursor:pointer}
 .pi-ipcard{position:fixed;left:0;top:0;z-index:100000;width:290px;max-width:calc(100vw - 16px);box-sizing:border-box;padding:12px 14px;border-radius:12px;
   background:var(--surface,#fff);color:var(--text,#1a2233);border:1px solid var(--border,#e3e8ef);box-shadow:0 10px 32px rgba(0,0,0,.22);
@@ -22,4 +22,5 @@
 .pi-ipc-msg{color:var(--text-mid,#4b5870);padding:2px 0}
 .pi-ipc-go{display:block;margin-top:9px;padding:7px 10px;border-radius:8px;text-align:center;font-weight:600;font-size:12px;text-decoration:none;background:var(--blue,var(--teal,#4361ee));color:#fff}
 .pi-ipc-go:hover{filter:brightness(1.08)}
-@media (hover:none){[data-nethost]{display:inline-block;padding:4px 5px;margin:-4px -5px;cursor:pointer}}
+@media (hover:none){[data-nethost],[data-pubip]{display:inline-block;padding:4px 5px;margin:-4px -5px;cursor:pointer}}
+.pi-ipc-note{margin-top:6px;font-size:10.5px;color:var(--text-dim,#6b7a94)}

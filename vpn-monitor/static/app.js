@@ -353,6 +353,15 @@ function renderDashboard(){
 // ── Detalle de un servidor: clientes y sesiones recientes ────────────────────
 function fmtDur(s){s=Math.max(0,Math.round(Number(s)||0));const d=Math.floor(s/86400),h=Math.floor((s%86400)/3600),m=Math.floor((s%3600)/60);return d>0?d+'d '+h+'h':h>0?h+'h '+m+'m':m>0?m+'m':s+'s';}
 function ago(ts){return ts?t('agoFmt',fmtDur(Date.now()/1000-ts)):'—';}
+// IP pública (no privada, CGNAT, loopback, enlace local ni de documentación): solo esas llevan la tarjeta con sus datos.
+// EN: Public IP (not private, CGNAT, loopback, link-local or documentation): only those get the card with their data.
+function pubIp(ip){
+  ip=String(ip||'');const m=ip.match(/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/);
+  if(!m)return /^[23][0-9a-f]{3}:/i.test(ip)&&!/^2001:db8:/i.test(ip);
+  const a=+m[1],b=+m[2],c=+m[3];
+  return !(a===0||a===10||a===127||a>=224||(a===100&&b>=64&&b<128)||(a===169&&b===254)||(a===172&&b>=16&&b<32)||(a===192&&b===168)||
+    (a===192&&b===0&&(c===0||c===2))||(a===198&&(b===18||b===19))||(a===198&&b===51&&c===100)||(a===203&&b===0&&c===113));
+}
 function buildDetail(n){
   const sn=n.snap||{},d=sn.data;let h='';
   // Botones de administración siempre visibles: también sin datos (una VPN que nunca respondió se puede editar o borrar).
@@ -367,7 +376,7 @@ function buildDetail(n){
   const th=[t('colClient'),ts?t('colUser'):wg?t('colIface'):'',t('colIp'),ts?'':t('colVirtual'),t('colSince'),ts?'':t('colTraffic'),t('colLast')].map(x=>`<th>${esc(x)}</th>`).join('');
   const body=cl.map(c=>`<tr class="vpn-cl" style="cursor:default"><td><i style="display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px;background:${c.online?'var(--green)':'var(--text-dim)'}"></i><b>${esc(c.name)}</b>${c.tags&&c.tags.length?' <span class="sum-sub">'+esc(c.tags.join(' '))+'</span>':''}${c.update?' <span class="vpn-badge">'+esc(t('updateAvail'))+'</span>':''}</td>
     <td class="dim">${esc(ts?(c.user||'')+(c.os?' · '+c.os:''):wg?(c.iface||''):'')}</td>
-    <td>${esc(c.ip||'—')}</td><td>${ts?'':esc(c.virtual||'—')}</td>
+    <td>${c.ip&&pubIp(c.ip)?`<span data-pubip="${esc(c.ip)}">${esc(c.ip)}</span>`:esc(c.ip||'—')}</td><td>${ts?'':esc(c.virtual||'—')}</td>
     <td>${c.online&&c.since?esc(fmtDur(now-c.since)):c.online?'…':'—'}</td>
     <td>${ts?'':c.rx!=null?'↓ '+esc(fmtBytes(c.rx))+' · ↑ '+esc(fmtBytes(c.tx)):'—'}</td>
     <td class="dim">${c.online?esc(t('connectedNow')):esc(ago(c.last))}</td></tr>`).join('');
