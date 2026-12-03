@@ -1,5 +1,14 @@
 # Changelog
 
+## 2.1.10i — 2026-12-03
+
+### VPN Monitor
+- **Cambio:** Pritunl se lee por SSH en vez de por su API, porque los tokens de API solo existen en la versión Enterprise. Ahora funciona con la versión gratuita.
+- **Nuevo:** la lectura es una consulta fija de solo lectura a la MongoDB de Pritunl con `mongosh`. La llave SSH queda limitada a ese comando con `command="…"` en `authorized_keys`; el formulario muestra la línea lista para copiar.
+- **Nuevo:** campo «URI de MongoDB» (por defecto `mongodb://localhost:27017/pritunl`), sin usuario ni contraseña.
+- **Cambio:** la consulta pide solo nombre, organización, estado y última actividad de los usuarios, y los datos de las conexiones activas. Nunca lee llaves, PIN ni secretos OTP.
+- **Cambio:** se quitan los campos de token, secreto y huella del certificado.
+
 ## 2.1.10h — 2026-12-03
 
 ### VPN Monitor
