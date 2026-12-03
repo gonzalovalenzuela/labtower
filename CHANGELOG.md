@@ -1,5 +1,14 @@
 # Changelog
 
+## 2.1.10g — 2026-12-03
+
+### VPN Monitor
+- **Nuevo:** al pasar el ratón (o tocar) la IP pública de un cliente se ven su nombre inverso, el proveedor y el ASN, la red y su titular (RDAP) y la ubicación aproximada (ipwho.is). Cada resultado se guarda 7 días.
+- **Corrección:** la ayuda de OpenVPN indicaba `status <archivo> 2` para el formato 2; ese número es el intervalo. El formato va en `status-version 2`.
+
+### Proxmox Monitor
+- **Cambio:** en el diálogo para agregar un cluster o PBS, el campo Host / IP es más ancho y el nombre va en su propia fila.
+
 ## 2.1.10f — 2026-12-01
 
 ### Proxmox Monitor
