@@ -1,5 +1,5 @@
-// VPN Monitor — página del módulo (/vpn/). Clientes conectados a Tailscale, OpenVPN y WireGuard.
-// EN: VPN Monitor — module page (/vpn/). Clients connected to Tailscale, OpenVPN and WireGuard.
+// VPN Monitor — página del módulo (/vpn/). Clientes conectados a Tailscale, OpenVPN, WireGuard y Pritunl.
+// EN: VPN Monitor — module page (/vpn/). Clients connected to Tailscale, OpenVPN, WireGuard and Pritunl.
 const LANG={
   en:{
   "connecting":"Connecting…",
@@ -55,10 +55,19 @@ const LANG={
   "statRx":"Received (now)",
   "statTx":"Sent (now)",
   "noVpn":"No VPN configured",
-  "noVpnHint":"Add a Tailscale, OpenVPN or WireGuard server to get started.",
+  "noVpnHint":"Add a Tailscale, OpenVPN, WireGuard or Pritunl server to get started.",
   "hint_tailscale":"Create a read-only API key in the Tailscale admin console (Settings → Keys). Tailnet: \"-\" uses the key's own tailnet.",
   "hint_openvpn":"LabTower reads the OpenVPN status file over SSH (read-only). The server needs \"status <file>\" in its configuration; with \"status-version 2\" the virtual IP of each client is shown too.",
   "hint_wireguard":"LabTower runs \"wg show all dump\" over SSH (read-only). Use root, or tick \"Run with sudo\".",
+  "hint_pritunl":"LabTower reads the Pritunl API (web port, usually 443) with an administrator's token and secret. It only reads organizations and users.",
+  "fieldApiToken":"API token",
+  "fieldApiSecret":"API secret",
+  "ptAdminHint":"Pritunl has no read-only administrators: create a dedicated one (Administrators → Add) without Super User and with token authentication (API) enabled, and use its token and secret here. It can change users and servers; LabTower only reads.",
+  "fpConfirm":fp=>`Certificate SHA-256: ${fp} — compare it on the Pritunl server with: openssl s_client -connect localhost:443 </dev/null 2>/dev/null | openssl x509 -noout -fingerprint -sha256. Press Test again to trust it and test the connection.`,
+  "fpNeedTest":"Press Test and confirm the certificate first.",
+  "fpChanged":"Host or port changed: press Test again.",
+  "colOrg":"Organization",
+  "userDisabled":"disabled",
   "fieldTailnet":"Tailnet",
   "tailnetHint":"\"-\" = the tailnet of the API key, or your tailnet name (example.com).",
   "fieldSshUser":"SSH user",
@@ -151,10 +160,19 @@ const LANG={
   "statRx":"Recibido (ahora)",
   "statTx":"Enviado (ahora)",
   "noVpn":"Sin VPN configuradas",
-  "noVpnHint":"Agrega un servidor Tailscale, OpenVPN o WireGuard para empezar.",
+  "noVpnHint":"Agrega un servidor Tailscale, OpenVPN, WireGuard o Pritunl para empezar.",
   "hint_tailscale":"Crea una clave de API de solo lectura en la consola de Tailscale (Settings → Keys). Tailnet: «-» usa la tailnet de la propia clave.",
   "hint_openvpn":"LabTower lee el archivo de estado de OpenVPN por SSH (solo lectura). El servidor necesita «status <archivo>» en su configuración; con «status-version 2» se ve además la IP virtual de cada cliente.",
   "hint_wireguard":"LabTower ejecuta «wg show all dump» por SSH (solo lectura). Usa root, o marca «Ejecutar con sudo».",
+  "hint_pritunl":"LabTower lee la API de Pritunl (puerto web, normalmente 443) con el token y el secreto de un administrador. Solo lee organizaciones y usuarios.",
+  "fieldApiToken":"Token de API",
+  "fieldApiSecret":"Secreto de API",
+  "ptAdminHint":"Pritunl no tiene administradores de solo lectura: crea uno dedicado (Administrators → Add) sin Super User y con la autenticación por token (API) habilitada, y usa aquí su token y secreto. Ese administrador puede cambiar usuarios y servidores; LabTower solo lee.",
+  "fpConfirm":fp=>`Certificado SHA-256: ${fp} — compáralo en el servidor Pritunl con: openssl s_client -connect localhost:443 </dev/null 2>/dev/null | openssl x509 -noout -fingerprint -sha256. Presiona Probar otra vez para confiar en él y probar la conexión.`,
+  "fpNeedTest":"Primero presiona Probar y confirma el certificado.",
+  "fpChanged":"Cambió el host o el puerto: presiona Probar otra vez.",
+  "colOrg":"Organización",
+  "userDisabled":"deshabilitado",
   "fieldTailnet":"Tailnet",
   "tailnetHint":"«-» = la tailnet de la clave de API, o el nombre de tu tailnet (ejemplo.com).",
   "fieldSshUser":"Usuario SSH",
@@ -284,7 +302,7 @@ function selectVpn(id){activeId=id;renderAll();}
 function toggleVpn(id){activeId=activeId===id?'':id;renderAll();}
 
 function lvOf(n){if(n.paused)return 'paused';const s=n.snap;if(!s?.ts)return s?.error?'err':'loading';if(s.error)return 'err';return 'ok';}
-function typeName(ty){return {tailscale:'Tailscale',openvpn:'OpenVPN',wireguard:'WireGuard'}[ty]||ty;}
+function typeName(ty){return {tailscale:'Tailscale',openvpn:'OpenVPN',wireguard:'WireGuard',pritunl:'Pritunl'}[ty]||ty;}
 function renderSidebar(){
   const list=document.getElementById('vpn-list');list.innerHTML='';
   items.forEach(n=>{
@@ -372,13 +390,16 @@ function buildDetail(n){
   if(sn.stale&&!sn.error)h+=`<div class="nas-empty">${esc(t('stale'))}</div>`;
   if(!d||!d.clients){return (h||`<div class="nas-empty">${esc(t('connecting'))}</div>`)+tools;}
   const now=Date.now()/1000,cl=[...d.clients].sort((a,b)=>(b.online-a.online)||String(a.name).localeCompare(String(b.name)));
-  const ts=n.type==='tailscale',wg=n.type==='wireguard';
-  const th=[t('colClient'),ts?t('colUser'):wg?t('colIface'):'',t('colIp'),ts?'':t('colVirtual'),t('colSince'),ts?'':t('colTraffic'),t('colLast')].map(x=>`<th>${esc(x)}</th>`).join('');
-  const body=cl.map(c=>`<tr class="vpn-cl" style="cursor:default"><td><i style="display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px;background:${c.online?'var(--green)':'var(--text-dim)'}"></i><b>${esc(c.name)}</b>${c.tags&&c.tags.length?' <span class="sum-sub">'+esc(c.tags.join(' '))+'</span>':''}${c.update?' <span class="vpn-badge">'+esc(t('updateAvail'))+'</span>':''}</td>
-    <td class="dim">${esc(ts?(c.user||'')+(c.os?' · '+c.os:''):wg?(c.iface||''):'')}</td>
+  const ts=n.type==='tailscale',wg=n.type==='wireguard',pt=n.type==='pritunl',noTraffic=ts||pt;
+  // Segunda columna: usuario y sistema (Tailscale), interfaz (WireGuard) u organización, dispositivo y plataforma (Pritunl).
+  // EN: Second column: user and OS (Tailscale), interface (WireGuard) or organization, device and platform (Pritunl).
+  const col2=c=>ts?(c.user||'')+(c.os?' · '+c.os:''):wg?(c.iface||''):pt?[c.user,c.device,c.os].filter(Boolean).join(' · '):'';
+  const th=[t('colClient'),ts?t('colUser'):wg?t('colIface'):pt?t('colOrg'):'',t('colIp'),ts?'':t('colVirtual'),t('colSince'),noTraffic?'':t('colTraffic'),t('colLast')].map(x=>`<th>${esc(x)}</th>`).join('');
+  const body=cl.map(c=>`<tr class="vpn-cl" style="cursor:default"><td><i style="display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px;background:${c.online?'var(--green)':'var(--text-dim)'}"></i><b>${esc(c.name)}</b>${c.tags&&c.tags.length?' <span class="sum-sub">'+esc(c.tags.join(' '))+'</span>':''}${c.update?' <span class="vpn-badge">'+esc(t('updateAvail'))+'</span>':''}${c.disabled?' <span class="vpn-badge">'+esc(t('userDisabled'))+'</span>':''}</td>
+    <td class="dim">${esc(col2(c))}</td>
     <td>${c.ip&&pubIp(c.ip)?`<span data-pubip="${esc(c.ip)}">${esc(c.ip)}</span>`:esc(c.ip||'—')}</td><td>${ts?'':esc(c.virtual||'—')}</td>
     <td>${c.online&&c.since?esc(fmtDur(now-c.since)):c.online?'…':'—'}</td>
-    <td>${ts?'':c.rx!=null?'↓ '+esc(fmtBytes(c.rx))+' · ↑ '+esc(fmtBytes(c.tx)):'—'}</td>
+    <td>${noTraffic?'':c.rx!=null?'↓ '+esc(fmtBytes(c.rx))+' · ↑ '+esc(fmtBytes(c.tx)):'—'}</td>
     <td class="dim">${c.online?esc(t('connectedNow')):esc(ago(c.last))}</td></tr>`).join('');
   h+=`<div class="card"><div class="card-hd"><span class="card-title">${esc(t('clients'))}</span><span class="card-meta">${esc(d.online)} / ${esc(d.total)}</span></div>
     ${cl.length?`<div class="tbl-wrap"><table class="nas-table"><thead><tr>${th}</tr></thead><tbody>${body}</tbody></table></div>`:`<div class="nas-empty">${esc(t('noClients'))}</div>`}</div>`;
@@ -393,11 +414,11 @@ let editingId=null;
 const $=id=>document.getElementById(id);
 function curType(){return $('f-type').value;}
 function typeChanged(){
-  const ty=curType(),ts=ty==='tailscale';
-  $('ts-box').style.display=ts?'flex':'none';$('ssh-box').style.display=ts?'none':'flex';
+  const ty=curType(),ts=ty==='tailscale',pt=ty==='pritunl';
+  $('ts-box').style.display=ts?'flex':'none';$('ssh-box').style.display=ts||pt?'none':'flex';$('pt-box').style.display=pt?'flex':'none';
   $('ovpn-box').style.display=ty==='openvpn'?'':'none';$('wg-box').style.display=ty==='wireguard'?'':'none';
   $('add-hint').textContent=t('hint_'+ty);
-  $('ssh-restrict').textContent=ts?'':t('sshRestrict')+'\n'+(ty==='wireguard'?'command="wg show all dump"':'command="cat '+($('f-status-path').value||'/run/openvpn-server/status-server.log')+'"')+',no-pty,no-port-forwarding,no-agent-forwarding,no-X11-forwarding '+($('ssh-pub').value.split(' ').slice(0,2).join(' ')||'<key>');
+  $('ssh-restrict').textContent=ts||pt?'':t('sshRestrict')+'\n'+(ty==='wireguard'?'command="wg show all dump"':'command="cat '+($('f-status-path').value||'/run/openvpn-server/status-server.log')+'"')+',no-pty,no-port-forwarding,no-agent-forwarding,no-X11-forwarding '+($('ssh-pub').value.split(' ').slice(0,2).join(' ')||'<key>');
 }
 async function openVpnForm(id){
   editingId=typeof id==='string'?id:null;
@@ -409,6 +430,10 @@ async function openVpnForm(id){
   $('f-host').value=n&&n.host?n.host:'';$('f-ssh-user').value=n&&n.ssh_user?n.ssh_user:'';$('f-port').value=n&&n.port?n.port:22;$('f-sudo').checked=!!(n&&n.use_sudo);
   $('f-status-path').value=n&&n.status_path?n.status_path:'/run/openvpn-server/status-server.log';
   $('f-aliases').value=n&&n.aliases_text?n.aliases_text:'';
+  const pt=n&&n.type==='pritunl';
+  $('f-pt-host').value=pt?n.host:'';$('f-pt-port').value=pt?n.port:443;$('f-pt-token').value='';$('f-pt-secret').value='';
+  $('h-pt-token').textContent=pt&&n.has_api_token?t('secretKept'):'';$('h-pt-secret').textContent=pt&&n.has_api_secret?t('secretKept'):'';
+  pendingFp=null;
   $('test-result').className='test-result';
   try{const r=await fetch('api/ssh-key');if(r.ok)$('ssh-pub').value=(await r.json()).public_key||'';}catch(e){}
   typeChanged();
@@ -417,6 +442,10 @@ async function openVpnForm(id){
 function formBody(){
   const ty=curType(),b={type:ty,name:$('f-name').value.trim(),timeout:parseInt($('f-timeout').value)||10};
   if(ty==='tailscale'){b.tailnet=$('f-tailnet').value.trim()||'-';b.api_key=$('f-api-key').value.trim();}
+  else if(ty==='pritunl'){
+    Object.assign(b,{host:$('f-pt-host').value.trim(),port:parseInt($('f-pt-port').value)||443,api_token:$('f-pt-token').value.trim(),api_secret:$('f-pt-secret').value.trim()});
+    if(pendingFp&&pendingFp.confirmed&&pendingFp.hp===b.host+':'+b.port)b.fingerprint=pendingFp.fp;
+  }
   else{
     Object.assign(b,{host:$('f-host').value.trim(),ssh_user:$('f-ssh-user').value.trim(),port:parseInt($('f-port').value)||22,use_sudo:$('f-sudo').checked});
     if(ty==='openvpn')b.status_path=$('f-status-path').value.trim();else b.aliases=$('f-aliases').value;
@@ -431,11 +460,27 @@ async function makeSshKey(){
   catch(e){toast(e.message,true);}
   finally{btn.disabled=false;}
 }
+// Pritunl (certificado normalmente autofirmado): «Probar» va en dos pasos, como en PBS. 1.º muestra la huella SHA-256 del certificado
+// sin enviar el token; 2.º el administrador la compara, vuelve a presionar «Probar» y se prueba con esa huella fijada. Al editar sin
+// cambiar host ni puerto se conserva la huella guardada; confirmar una nueva es la forma de aceptar un certificado nuevo.
+// EN: Pritunl (usually a self-signed certificate): "Test" goes in two steps, as in PBS. 1st it shows the certificate's SHA-256 fingerprint
+//     without sending the token; 2nd the administrator compares it, presses "Test" again and it is tested with that fingerprint pinned.
+//     Editing without changing host or port keeps the stored fingerprint; confirming a new one is how a new certificate is accepted.
+let pendingFp=null;
+function fpReset(){pendingFp=null;const res=$('test-result');res.className='test-result';res.textContent='';}
+function editedMoved(b){const n=editingId&&items.find(x=>x.id===editingId);return !n||n.host!==b.host||n.port!==b.port;}
 async function testVpn(){
   const btn=$('btn-test'),res=$('test-result'),b=formBody();
   if(!b.name||(b.type!=='tailscale'&&!b.host)){res.className='test-result fail show';res.textContent='✕ '+t('testFillAll');return;}
   btn.innerHTML='<span class="spin">⟳</span>';btn.disabled=true;
   try{
+    if(b.type==='pritunl'&&(!pendingFp||pendingFp.hp!==b.host+':'+b.port)){     // paso 1: solo el certificado / step 1: certificate only
+      const {d:d0}=await post('api/fingerprint',{host:b.host,port:b.port});
+      if(!d0.ok){res.className='test-result fail show';res.textContent='✕ '+(d0.error||'Error');return;}
+      pendingFp={hp:b.host+':'+b.port,fp:d0.fingerprint,confirmed:false};
+      res.className='test-result show';res.textContent=t('fpConfirm',d0.fingerprint);return;
+    }
+    if(b.type==='pritunl'){pendingFp.confirmed=true;b.fingerprint=pendingFp.fp;}   // paso 2 / step 2
     const {d}=await post('api/test',b);
     if(d.ok){res.className='test-result ok show';res.textContent=t('testOk',d.online,d.total);}
     else{res.className='test-result fail show';res.textContent='✕ '+(d.error||'Error');}
@@ -445,6 +490,7 @@ async function testVpn(){
 async function saveVpn(){
   const btn=$('btn-save'),b=formBody();
   if(!b.name||(b.type!=='tailscale'&&!b.host)){toast(t('testFillAll'),true);return;}
+  if(b.type==='pritunl'&&!b.fingerprint&&editedMoved(b)){toast(t(pendingFp&&pendingFp.confirmed?'fpChanged':'fpNeedTest'),true);return;}
   btn.disabled=true;btn.innerHTML='<span class="spin">⟳</span>';
   try{
     const {ok,d}=await post(editingId?'api/vpn/'+editingId:'api/vpn',b);
@@ -511,4 +557,4 @@ function remValue(){const c=document.getElementById('l-rem'),s=document.getEleme
 
 // Funciones que el HTML puede invocar con data-on-* (lista cerrada; ver csp-bind.js).
 // EN: Functions the HTML may call through data-on-* (closed list; see csp-bind.js).
-if (window.cspRegister) cspRegister({ closeModals, confirmDelete, doLogin, logout, makeSshKey, openVpnForm, pauseVpn, saveVpn, setLang, setTheme, testVpn, toggleNav, toggleVpn, typeChanged });
+if (window.cspRegister) cspRegister({ closeModals, confirmDelete, doLogin, fpReset, logout, makeSshKey, openVpnForm, pauseVpn, saveVpn, setLang, setTheme, testVpn, toggleNav, toggleVpn, typeChanged });

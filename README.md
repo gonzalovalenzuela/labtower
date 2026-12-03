@@ -23,7 +23,7 @@
 | **NAS Monitor** | `/nas/` | 8086 | Uno o varios NAS (Synology por SNMP, TrueNAS y OpenMediaVault por su API): discos, volúmenes, temperatura, CPU, memoria y red |
 | **DNS Monitor** | `/dns/` | 8087 | Pi-hole (v5 y v6) y AdGuard Home: consultas, % bloqueado, tops, DNS de salida y pausa del bloqueo |
 | **WAN Monitor** | `/wan/` | 8088 | Salida a internet: latencia, pérdida, cortes (local o de la línea, consultando al router), IP pública y prueba de velocidad programada |
-| **VPN Monitor** | `/vpn/` | 8089 | Quién está conectado a Tailscale, OpenVPN y WireGuard: desde cuándo, desde qué dirección y cuánto tráfico, con avisos de conexión y desconexión |
+| **VPN Monitor** | `/vpn/` | 8089 | Quién está conectado a Tailscale, OpenVPN, WireGuard y Pritunl: desde cuándo, desde qué dirección y cuánto tráfico, con avisos de conexión y desconexión |
 | **Uptime Monitor** | `/uptime/` | 8090 | Servicios HTTP(S), TCP, DNS y ping: disponibilidad de 24 h, 7 y 30 días, tiempo de respuesta y vencimiento de certificados y dominios |
 | **WOL Console** | `/wol/` | 8080 | Enciende equipos con Wake-on-LAN |
 | **Admin Panel** | `/admin/` | 8082 | Usuarios, permisos, 2FA, sesiones, auditoría, respaldos y salud del sistema |
@@ -294,6 +294,13 @@ labtower-health
 
   La llave SSH **no** entra en los respaldos: tras restaurar, créala de nuevo y vuelve a instalarla en el servidor VPN.
 - **OpenVPN:** el servidor debe escribir su archivo de estado con `status <archivo>` en su configuración (con `status-version 2` o `3` se ve además la IP virtual de cada cliente; el número que va después del archivo en `status` es cada cuántos segundos lo reescribe, no la versión), y ese archivo es el que va en *Status file*. Busca la ruta con `grep -rn "^status" /etc/openvpn/`. En Debian suele ser `/run/openvpn-server/status-server.log`; una ruta relativa queda relativa a `/etc/openvpn/server/`. Si no hay línea `status`, agrégala y reinicia el servicio (`sudo systemctl restart openvpn-server@server`). La lista sale vacía si nadie está conectado.
+- **Pritunl:** se lee por la **API** de Pritunl, en su puerto web (normalmente 443). LabTower solo consulta las organizaciones y sus usuarios; muestra a todos, conectados o no, con su organización, dispositivo, plataforma, IP real y virtual, y desde cuándo están conectados. La API no entrega tráfico por cliente.
+
+  1. Pritunl no tiene administradores de solo lectura. En *Administrators → Add* crea uno dedicado (por ejemplo `labtower`), **sin** *Super User* y con la autenticación por token (API) habilitada. Ese administrador puede cambiar usuarios y servidores, aunque LabTower solo lee.
+  2. En *Agregar VPN* elige Pritunl y escribe host, puerto, token y secreto de ese administrador.
+  3. Pulsa **Probar**: se muestra la huella SHA-256 del certificado, sin enviar todavía el token. Compárala en el servidor Pritunl con `openssl s_client -connect localhost:443 </dev/null 2>/dev/null | openssl x509 -noout -fingerprint -sha256` y pulsa **Probar** otra vez. Desde ahí la huella queda fijada y se comprueba antes de cada consulta; si el certificado cambia, edita la VPN y vuelve a confirmarla con **Probar**.
+
+  Cada consulta va firmada con la hora: si el reloj de la VM y el del servidor Pritunl difieren en más de unos segundos, Pritunl la rechaza (error «unauthorized»).
 - **IP pública del cliente:** al pasar el ratón (o tocar) la IP de un cliente se ven su nombre inverso (PTR), el proveedor y el ASN, la red y su titular según el registro regional (RDAP: LACNIC, ARIN…) y la ubicación aproximada. La ubicación y el proveedor vienen de **ipwho.is**, así que esa IP se envía a ese servicio; el resto sale del DNS de la VM y del registro. Solo se consultan IPs públicas de clientes que se ven en ese momento, y cada resultado se guarda 7 días.
 - **WireGuard:** WireGuard no tiene usuarios, así que los peers se nombran con **alias**: una línea `<clave pública> Nombre` por peer. Un peer cuenta como conectado si su último handshake tiene menos de 180 segundos. `wg show` exige root: usa `root` o marca «Ejecutar con sudo».
 - **Ejecutar con sudo:** para cuando el archivo de estado o `wg show` son solo de root. LabTower antepone `sudo -n` (nunca pide contraseña) y solo a esos dos comandos fijos. En el servidor VPN autoriza **solo** ese comando para el usuario SSH, con las **dos** rutas de `cat`: por SSH sin terminal el `PATH` es más corto y `cat` suele resolverse a `/usr/bin/cat`, no a `/bin/cat`. Si falta una ruta, el error es «sudo: a password is required». Comprueba con `sudo -l -U <usuario>` y, desde LabTower, con `ssh <usuario>@<servidor> 'command -v cat; sudo -n cat <archivo de estado>'`. Los cambios de sudoers se pueden comprobar en `/var/log/auth.log`: ahí aparece el comando exacto que recibió sudo.
@@ -533,7 +540,7 @@ labtower/
 ├── nas-monitor/       # NAS Monitor (Synology por SNMP, TrueNAS y OpenMediaVault por API)
 ├── dns-monitor/       # DNS Monitor (Pi-hole / AdGuard Home)
 ├── wan-monitor/       # WAN Monitor (internet y chequeo del router)
-├── vpn-monitor/       # VPN Monitor (Tailscale, OpenVPN, WireGuard)
+├── vpn-monitor/       # VPN Monitor (Tailscale, OpenVPN, WireGuard, Pritunl)
 ├── uptime-monitor/    # Uptime Monitor (HTTP(S), TCP, DNS)
 ├── overview/          # Resumen
 ├── home/              # página de inicio e iconos

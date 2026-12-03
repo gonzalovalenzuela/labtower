@@ -95,7 +95,7 @@
     <div id="vpn-summary"></div>
 
     <div id="main-content">
-      <div class="state-msg" id="no-vpn-msg"><strong data-i18n="noVpn">No VPN configured</strong><span data-i18n="noVpnHint">Add a Tailscale, OpenVPN or WireGuard server to get started.</span></div>
+      <div class="state-msg" id="no-vpn-msg"><strong data-i18n="noVpn">No VPN configured</strong><span data-i18n="noVpnHint">Add a Tailscale, OpenVPN, WireGuard or Pritunl server to get started.</span></div>
     </div>
   </div>
 </div>
@@ -108,7 +108,7 @@
     <p id="add-hint" data-i18n="hint_tailscale"></p>
     <div class="nas-form">
       <div class="field"><label data-i18n="fieldType">Type</label>
-        <select id="f-type" data-on-change="typeChanged"><option value="tailscale">Tailscale</option><option value="openvpn">OpenVPN</option><option value="wireguard">WireGuard</option></select></div>
+        <select id="f-type" data-on-change="typeChanged"><option value="tailscale">Tailscale</option><option value="openvpn">OpenVPN</option><option value="wireguard">WireGuard</option><option value="pritunl">Pritunl</option></select></div>
       <div class="two-col">
         <div class="field"><label data-i18n="fieldName">Name</label><input type="text" id="f-name" maxlength="60" autocomplete="off"></div>
         <div class="field"><label data-i18n="fieldTimeout">Timeout (s)</label><input type="number" id="f-timeout" value="10" min="2" max="30"></div>
@@ -118,6 +118,17 @@
           <div class="field"><label data-i18n="fieldTailnet">Tailnet</label><input type="text" id="f-tailnet" value="-" autocomplete="off"><span class="secret-hint" data-i18n="tailnetHint"></span></div>
           <div class="field"><label data-i18n="fieldApiKey">API key</label><input type="password" id="f-api-key" autocomplete="new-password"><span class="secret-hint" id="h-api-key"></span></div>
         </div>
+      </div>
+      <div id="pt-box" style="display:none;flex-direction:column;gap:12px">
+        <div class="host-port">
+          <div class="field"><label>Host / IP</label><input type="text" id="f-pt-host" placeholder="vpn.example.lan" autocomplete="off" data-on-change="fpReset"></div>
+          <div class="field"><label data-i18n="fieldPort">Port</label><input type="number" id="f-pt-port" value="443" min="1" max="65535" data-on-change="fpReset"></div>
+        </div>
+        <div class="two-col">
+          <div class="field"><label data-i18n="fieldApiToken">API token</label><input type="password" id="f-pt-token" autocomplete="new-password"><span class="secret-hint" id="h-pt-token"></span></div>
+          <div class="field"><label data-i18n="fieldApiSecret">API secret</label><input type="password" id="f-pt-secret" autocomplete="new-password"><span class="secret-hint" id="h-pt-secret"></span></div>
+        </div>
+        <span class="secret-hint" data-i18n="ptAdminHint"></span>
       </div>
       <div id="ssh-box" style="display:none;flex-direction:column;gap:12px">
         <div class="two-col">

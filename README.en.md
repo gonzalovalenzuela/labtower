@@ -23,7 +23,7 @@
 | **NAS Monitor** | `/nas/` | 8086 | One or more NAS (Synology over SNMP, TrueNAS and OpenMediaVault over their API): disks, volumes, temperature, CPU, memory and network |
 | **DNS Monitor** | `/dns/` | 8087 | Pi-hole (v5 and v6) and AdGuard Home: queries, % blocked, top lists, upstream DNS and pausing the blocking |
 | **WAN Monitor** | `/wan/` | 8088 | Internet uplink: latency, loss, outages (local or on the line, by asking the router), public IP and a scheduled speed test |
-| **VPN Monitor** | `/vpn/` | 8089 | Who is connected to Tailscale, OpenVPN and WireGuard: since when, from which address and how much traffic, with connect / disconnect alerts |
+| **VPN Monitor** | `/vpn/` | 8089 | Who is connected to Tailscale, OpenVPN, WireGuard and Pritunl: since when, from which address and how much traffic, with connect / disconnect alerts |
 | **Uptime Monitor** | `/uptime/` | 8090 | HTTP(S), TCP, DNS and ping services: 24 h, 7 and 30 day uptime, response time and certificate and domain expiry |
 | **WOL Console** | `/wol/` | 8080 | Powers on machines with Wake-on-LAN |
 | **Admin Panel** | `/admin/` | 8082 | Users, permissions, 2FA, sessions, audit log, backups and system health |
@@ -294,6 +294,13 @@ labtower-health
 
   The SSH key is **not** included in backups: after a restore, create it again and reinstall it on the VPN server.
 - **OpenVPN:** the server must write its status file with `status <file>` in its configuration (with `status-version 2` or `3` the virtual IP of each client is shown too; the number after the file in `status` is how often it is rewritten, in seconds, not the version), and that file is the one that goes in *Status file*. Find the path with `grep -rn "^status" /etc/openvpn/`. On Debian it is usually `/run/openvpn-server/status-server.log`; a relative path is relative to `/etc/openvpn/server/`. If there is no `status` line, add it and restart the service (`sudo systemctl restart openvpn-server@server`). The list is empty when nobody is connected.
+- **Pritunl:** read through the Pritunl **API**, on its web port (usually 443). LabTower only queries organizations and their users; it shows all of them, online or not, with their organization, device, platform, real and virtual IP, and how long they have been connected. The API gives no per-client traffic.
+
+  1. Pritunl has no read-only administrators. In *Administrators → Add* create a dedicated one (for example `labtower`), **without** *Super User* and with token authentication (API) enabled. That administrator can change users and servers, even though LabTower only reads.
+  2. In *Add VPN* choose Pritunl and enter host, port, and that administrator's token and secret.
+  3. Press **Test**: the certificate's SHA-256 fingerprint is shown, without sending the token yet. Compare it on the Pritunl server with `openssl s_client -connect localhost:443 </dev/null 2>/dev/null | openssl x509 -noout -fingerprint -sha256` and press **Test** again. From then on the fingerprint is pinned and checked before every query; if the certificate changes, edit the VPN and confirm it again with **Test**.
+
+  Every query is signed with the time: if the VM's clock and the Pritunl server's differ by more than a few seconds, Pritunl rejects it ("unauthorized" error).
 - **Client public IP:** hovering (or tapping) a client's IP shows its reverse name (PTR), the provider and ASN, the network and its registrant from the regional registry (RDAP: LACNIC, ARIN…) and the approximate location. The location and provider come from **ipwho.is**, so that IP is sent to that service; the rest comes from the VM's DNS and the registry. Only public IPs of clients seen at that moment are looked up, and each result is kept for 7 days.
 - **WireGuard:** WireGuard has no users, so peers are named with **aliases**: one `<public key> Name` line per peer. A peer counts as connected if its last handshake is under 180 seconds old. `wg show` needs root: use `root` or tick "Run with sudo".
 - **Run with sudo:** for when the status file or `wg show` are root-only. LabTower prefixes `sudo -n` (it never asks for a password) and only to those two fixed commands. On the VPN server allow **only** that command for the SSH user, with **both** paths of `cat`: over SSH without a terminal the `PATH` is shorter and `cat` usually resolves to `/usr/bin/cat`, not `/bin/cat`. If one path is missing the error is "sudo: a password is required". Check with `sudo -l -U <user>` and, from LabTower, with `ssh <user>@<server> 'command -v cat; sudo -n cat <status file>'`. Sudo's log (`/var/log/auth.log`) shows the exact command it received.
@@ -533,7 +540,7 @@ labtower/
 ├── nas-monitor/       # NAS Monitor (Synology over SNMP, TrueNAS and OpenMediaVault over API)
 ├── dns-monitor/       # DNS Monitor (Pi-hole / AdGuard Home)
 ├── wan-monitor/       # WAN Monitor (internet and router check)
-├── vpn-monitor/       # VPN Monitor (Tailscale, OpenVPN, WireGuard)
+├── vpn-monitor/       # VPN Monitor (Tailscale, OpenVPN, WireGuard, Pritunl)
 ├── uptime-monitor/    # Uptime Monitor (HTTP(S), TCP, DNS)
 ├── overview/          # Overview
 ├── home/              # home page and icons
