@@ -1,10 +1,10 @@
 // Motor de gráficos de LabTower: todos los gráficos de detalle (UPS, NAS, DNS, WAN) se dibujan aquí para verse y comportarse igual: rejilla, área bajo la primera
-// serie, rangos 1h/1d/1w/1mes/todo, cursor con tooltip, marcas de eventos del módulo y comparación con el periodo anterior. Copia idéntica en cada módulo.
+// serie, rangos 1h/1d/1w/1mes/todo, mínimo y máximo de cada serie, cursor con tooltip, marcas de eventos del módulo y comparación con el periodo anterior. Copia idéntica en cada módulo.
 // EN: LabTower chart engine: every detail chart (UPS, NAS, DNS, WAN) is drawn here so they look and behave the same: grid, area under the first series,
-//     1h/1d/1w/1mo/all ranges, hover cursor with tooltip, module event marks and comparison with the previous period. Identical copy in each module.
+//     1h/1d/1w/1mo/all ranges, min and max of each series, hover cursor with tooltip, module event marks and comparison with the previous period. Identical copy in each module.
 (function () {
-  const TXT = {en: {cmp: 'vs previous', cmpTip: 'Compare with the previous period of the same length', all: 'All', accumulating: 'Collecting data…', noData: 'No data yet'},
-               es: {cmp: 'vs anterior', cmpTip: 'Comparar con el periodo anterior de la misma duración', all: 'Todo', accumulating: 'Acumulando datos…', noData: 'Sin datos aún'}};
+  const TXT = {en: {cmp: 'vs previous', cmpTip: 'Compare with the previous period of the same length', all: 'All', min: 'Min', max: 'Max', accumulating: 'Collecting data…', noData: 'No data yet'},
+               es: {cmp: 'vs anterior', cmpTip: 'Comparar con el periodo anterior de la misma duración', all: 'Todo', min: 'Mín', max: 'Máx', accumulating: 'Acumulando datos…', noData: 'Sin datos aún'}};
   const lg = () => (typeof _lang !== 'undefined' && TXT[_lang]) ? _lang : 'en';
   const X = k => TXT[lg()][k];
   const loc = () => lg() === 'es' ? 'es-CL' : 'en-GB';
@@ -48,6 +48,58 @@
     });
   }
 
+  // ── Mínimo y máximo / Min and max
+  // Índices del registro más bajo y más alto de cada serie entre los puntos mostrados (el primero si se repite).
+  // EN: Indexes of the lowest and highest record of each series among the shown points (the first one on ties).
+  function extremes(pts, S) {
+    return S.map(s => {
+      let lo = -1, hi = -1, vl = 0, vh = 0;
+      pts.forEach((p, i) => {
+        const v = Number(p[s.k]); if (p[s.k] == null || !isFinite(v)) return;
+        if (lo < 0 || v < vl) { lo = i; vl = v; }
+        if (hi < 0 || v > vh) { hi = i; vh = v; }
+      });
+      return {s, lo, hi, vl, vh};
+    }).filter(e => e.lo >= 0);
+  }
+  const when = ts => { const d = new Date(ts * 1000); return d.toLocaleDateString(loc(), {day: '2-digit', month: '2-digit'}) + ' ' + PCT.time(d); };
+  // Línea bajo el gráfico: «Serie: Mín valor · fecha hora   Máx valor · fecha hora». Solo se rehace si cambia.
+  // EN: Line under the chart: "Series: Min value · date time   Max value · date time". Rebuilt only when it changes.
+  function minMaxLine(cv, ext, pts) {
+    let el = cv.nextElementSibling;
+    if (!el || !el.classList.contains('vchart-mm')) {
+      if (!ext.length) return;
+      el = document.createElement('div'); el.className = 'vchart-mm';
+      el.style.cssText = 'display:flex;flex-wrap:wrap;gap:2px 16px;margin-top:4px;font-size:10px;font-family:var(--mono,monospace);color:var(--text-dim)';
+      cv.after(el);
+    }
+    const rows = ext.map(e => [e.s.c, e.s.l + ': ' + X('min') + ' ' + e.s.f(e.vl) + ' · ' + when(pts[e.lo].ts) + '   ' + X('max') + ' ' + e.s.f(e.vh) + ' · ' + when(pts[e.hi].ts)]);
+    const key = JSON.stringify(rows);
+    if (el._key === key) return;
+    el._key = key; el.replaceChildren();
+    rows.forEach(([c, t]) => {
+      const row = document.createElement('span'), dot = document.createElement('span');
+      dot.style.cssText = 'display:inline-block;width:8px;height:3px;border-radius:2px;margin-right:5px;vertical-align:middle;background:' + c;
+      row.style.whiteSpace = 'pre'; row.appendChild(dot); row.appendChild(document.createTextNode(t)); el.appendChild(row);
+    });
+  }
+  // ▲ sobre el máximo y ▼ bajo el mínimo, con su valor, sin salir del área del gráfico.
+  // EN: ▲ above the maximum and ▼ below the minimum, with their value, kept inside the plot area.
+  function minMaxMarks(ctx, ext, xOf, yOf, PL, PT, W2, H2, cBg) {
+    ctx.save(); ctx.font = 'bold 9px DM Mono,monospace'; ctx.textBaseline = 'middle';
+    ext.forEach(e => {
+      if (e.vl === e.vh) return;                                             // serie plana: nada que marcar / flat series: nothing to mark
+      [[e.hi, e.vh, -1], [e.lo, e.vl, 1]].forEach(([i, v, dir]) => {
+        const x = xOf(i), base = Math.max(PT + 7, Math.min(PT + H2 - 7, yOf(v) + dir * 3)), tip = base + dir * 6;
+        ctx.fillStyle = e.s.c; ctx.beginPath(); ctx.moveTo(x - 4, base); ctx.lineTo(x + 4, base); ctx.lineTo(x, tip); ctx.closePath(); ctx.fill();
+        const t = e.s.f(v), tw = ctx.measureText(t).width, right = x + 7 + tw <= PL + W2, tx = right ? x + 7 : x - 7 - tw, ty = (base + tip) / 2;
+        ctx.globalAlpha = .8; ctx.fillStyle = cBg; ctx.fillRect(tx - 2, ty - 6, tw + 4, 12);
+        ctx.globalAlpha = 1; ctx.fillStyle = e.s.c; ctx.textAlign = 'left'; ctx.fillText(t, tx, ty);
+      });
+    });
+    ctx.restore();
+  }
+
   // ── Cabecera y filtros (HTML idéntico en todos los módulos) / Header and filters (same HTML in every module)
   // attrs(range) → atributos data-on-click del botón; cmpAttrs → los del botón «vs anterior» (o null si no hay comparación).
   function filters(active, attrs, cmpAttrs, cmpOn) {
@@ -75,12 +127,12 @@
     const cBg = css('--bg') || '#f0f2f5', cBorder = css('--border') || '#e3e8ef', cDim = css('--text-dim') || '#94a3b8', cSurface = css('--surface') || '#fff';
     ctx.fillStyle = cBg; ctx.fillRect(0, 0, W, H); ctx.font = '11px DM Mono,monospace'; ctx.textAlign = 'center';
     cv._pts = []; cv._geo = null;
-    if (pts.length < 2) { ctx.fillStyle = cDim; ctx.fillText(X(pts.length ? 'accumulating' : 'noData'), W / 2, H / 2); return; }
+    if (pts.length < 2) { minMaxLine(cv, [], []); ctx.fillStyle = cDim; ctx.fillText(X(pts.length ? 'accumulating' : 'noData'), W / 2, H / 2); return; }
     const N = pts.length, PL = o.pl || 44, PR = o.pr || 10, PT = 8, PB = 18, W2 = W - PL - PR, H2 = H - PT - PB;
     const prev = o.prev && range !== 'all' ? o.prev : [], k0 = S[0].k;
     const vals = []; pts.forEach(p => S.forEach(x => { const v = Number(p[x.k]); if (p[x.k] != null && isFinite(v)) vals.push(v); }));
     prev.forEach(p => { const v = Number(p[k0]); if (p[k0] != null && isFinite(v)) vals.push(v); });
-    if (!vals.length) { ctx.fillStyle = cDim; ctx.fillText(X('noData'), W / 2, H / 2); return; }
+    if (!vals.length) { minMaxLine(cv, [], []); ctx.fillStyle = cDim; ctx.fillText(X('noData'), W / 2, H / 2); return; }
     let lo = o.min != null ? o.min : 0, hi = o.max ? o.max : Math.max(...vals, 1) * 1.15;
     if (o.scale) { const r = o.scale(vals); lo = r[0]; hi = r[1]; }
     const rg = hi - lo || 1, xOf = i => PL + (i / (N - 1)) * W2, yOf = v => PT + H2 - ((Math.min(hi, Math.max(lo, v)) - lo) / rg) * H2;
@@ -100,6 +152,8 @@
       ctx.stroke(); ctx.restore();
     }
     marks(ctx, cv, o.mod, pts, xOf, PT, H2, o.evFilter);
+    const ext = extremes(pts, S);
+    minMaxMarks(ctx, ext, xOf, yOf, PL, PT, W2, H2, cBg); minMaxLine(cv, ext, pts);
     ctx.fillStyle = cDim; ctx.font = '9px DM Mono,monospace'; ctx.textAlign = 'center';
     const step = Math.max(1, Math.floor(N / 5)), longRange = range === '1w' || range === '1mo' || range === 'all';
     // Etiquetas de tiempo centradas en su punto, pero sin salirse del borde del gráfico. EN: Time labels centred on their point, but never past the chart edge.
@@ -145,5 +199,5 @@
       cv.addEventListener('mouseleave', () => { const tip = tipEl(); if (tip) tip.classList.remove('show'); if (cv._vc) draw(cv, Object.assign({}, cv._vc, {hover: -1})); });
     }
   }
-  window.VC = {RANGES, X, cmp, filters, section, draw};
+  window.VC = {RANGES, X, cmp, filters, section, draw, extremes};
 })();
