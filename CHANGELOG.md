@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.1.10j — 2026-12-06
+
+### Gráficos
+- **Nuevo:** cada gráfico marca el registro más alto (▲) y el más bajo (▼) de cada serie en el rango elegido (1h, 1d, 1w, 1mo o Todo), con su valor.
+- **Nuevo:** bajo el gráfico, una línea por serie con el mínimo y el máximo, su fecha y su hora.
+
 ## 2.1.10i — 2026-12-03
 
 ### VPN Monitor
