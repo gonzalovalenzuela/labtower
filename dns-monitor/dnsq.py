@@ -191,7 +191,10 @@ class _PinnedHTTPS(http.client.HTTPSConnection):
     def __init__(self, ip, host, port, timeout):
         super().__init__(host, int(port), timeout=timeout, context=_tls_ctx()); self._ip = ip
     def connect(self):
-        self.sock = self._context.wrap_socket(socket.create_connection((self._ip, self.port), self.timeout), server_hostname=self.host)
+        raw = socket.create_connection((self._ip, self.port), self.timeout)
+        try: self.sock = self._context.wrap_socket(raw, server_hostname=self.host)
+        except BaseException:
+            raw.close(); raise                                # sin socket abierto si falla el TLS / no socket left open when TLS fails
 
 def query_https(ip, host, port, path, name, qtype="A", timeout=3.0):
     """DNS over HTTPS: POST of the DNS message (application/dns-message)."""

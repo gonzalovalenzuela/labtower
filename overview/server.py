@@ -214,6 +214,7 @@ def rules_tick(rules, readings, muted=(), state=None) -> list:
             if m != r["m"]: continue
             key = (r["m"], r["o"], r["v"], r["lv"], who)
             st = state.setdefault(key, {"n": 0, "on": False})
+            st["miss"] = 0
             if mod in muted: st["n"] = 0; continue                       # paused module: no counting and no events
             p = {"n": r["m"], "w": who, "v": round(v, 1), "o": r["o"], "t": r["v"], "mod": mod}
             if (v > r["v"]) if r["o"] == ">" else (v < r["v"]):
@@ -222,6 +223,17 @@ def rules_tick(rules, readings, muted=(), state=None) -> list:
             else:
                 st["n"] = 0
                 if st["on"]: st["on"] = False; events.append(("info", "rule_off", p))
+    # Regla activa cuyo equipo dejó de informar RULE_HITS vueltas seguidas: se cierra con «rule_nodata». Solo si llegaron lecturas de algún
+    # módulo en esta vuelta (si no, falló la consulta y no se cierra nada). / EN: Active rule whose device stopped reporting RULE_HITS rounds
+    # in a row: closed with "rule_nodata". Only when some module sent readings this round (otherwise the query failed and nothing is closed).
+    seen = {(m, who) for m, who, _ in readings}
+    if any(rule_module(m) != "pi" for m, _, _ in readings):
+        for key, st in state.items():
+            if not st["on"] or (key[0], key[4]) in seen or rule_module(key[0]) in muted: continue
+            st["miss"] = st.get("miss", 0) + 1
+            if st["miss"] >= RULE_HITS:
+                st.update(on=False, n=0, miss=0)
+                events.append(("info", "rule_nodata", {"n": key[0], "w": key[4], "o": key[1], "t": key[2], "mod": rule_module(key[0])}))
     active = {(r["m"], r["o"], r["v"], r["lv"]) for r in rules if r.get("on")}
     for k in [k for k in state if k[:4] not in active]: del state[k]   # removed or switched-off rule: forgotten without an event
     return events
@@ -234,7 +246,8 @@ def _rules_loop():
             if not rules: _rule_state.clear(); continue
             muted = set(auth.mutes())
             for lv, kind, p in rules_tick(rules, rule_readings(), muted):
-                txt = f'Alert rule {p["n"]}{" " + p["w"] if p["w"] else ""}: {p["v"]} ({p["o"]} {p["t"]})' + (" back to normal" if kind == "rule_off" else "")
+                val = "no data" if kind == "rule_nodata" else p["v"]
+                txt = f'Alert rule {p["n"]}{" " + p["w"] if p["w"] else ""}: {val} ({p["o"]} {p["t"]})' + (" back to normal" if kind == "rule_off" else "")
                 auth.record_event("overview", lv, txt, kind, **p)
         except Exception as e: log.warning(f"rules: {e}")  # noqa: BLE001 - se registra y el servicio sigue / logged, the service keeps running
 

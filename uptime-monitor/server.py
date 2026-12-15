@@ -223,10 +223,10 @@ def _code_ok(code: int, expect: str) -> bool:
     try: return any(lo <= code <= hi for lo, hi in parse_expect(expect))
     except ValueError: return 200 <= code <= 399
 
-def _http_once(url: str, m: dict, want_body: bool):
-    """One GET: (status, Location, body, certificate expiry). Connects to the checked address."""
+def _http_once(url: str, m: dict, want_body: bool, to: float | None = None):
+    """One GET: (status, Location, body, certificate expiry). Connects to the checked address; «to» = time left for the whole check."""
     u = urlsplit(url); host = u.hostname; https = u.scheme == "https"
-    port = u.port or (443 if https else 80); to = m.get("timeout", 10)
+    port = u.port or (443 if https else 80); to = m.get("timeout", 10) if to is None else to
     path = (u.path or "/") + ("?" + u.query if u.query else "")
     fam, sa = _connect_addr(host, port, allow_loopback=False)
     exp = None
@@ -260,10 +260,15 @@ def _http_once(url: str, m: dict, want_body: bool):
 # en la página o, con «kw_absent», NO estar. El certificado que se vigila es el de la URL configurada (el primer salto).
 # EN: GET to the URL; with "follow" up to MAX_REDIRECTS redirects are followed (each target passes the same check). The keyword must be
 #     on the page or, with "kw_absent", must NOT be. The certificate watched is the configured URL's (the first hop).
+# ES: todos los saltos comparten el mismo plazo («timeout»), así el chequeo nunca dura más que eso. EN: every hop shares one deadline.
 def check_http(m: dict) -> dict:
     t0 = time.monotonic(); url, exp = m["url"], None
+    end = t0 + m.get("timeout", 10)
     for hop in range(MAX_REDIRECTS + 1):
-        try: status, loc, body, e = _http_once(url, m, bool(m.get("keyword")))
+        left = end - time.monotonic()
+        if left < 0.5:
+            err = CheckError("timed out"); err.cert_exp = exp; raise err
+        try: status, loc, body, e = _http_once(url, m, bool(m.get("keyword")), left)
         except CheckError as err:
             if hop: err.cert_exp = exp
             raise

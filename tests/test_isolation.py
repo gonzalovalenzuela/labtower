@@ -432,7 +432,7 @@ class TeleporterLayout(unittest.TestCase):
         env = dict(os.environ); env["TELEPORTER_SKIP_SYSTEM"] = "1"
         src_sh = (ROOT / "scripts" / "teleporter.sh").read_text()
         fn = src_sh[src_sh.index("validate_sqlite() {"):src_sh.index("users_have_admin() {")]
-        helpers = src_sh[src_sh.index("as_service() {"):src_sh.index("is_secret() {")]
+        helpers = src_sh[src_sh.index("as_service() {"):src_sh.index("# ── validators")]
         helpers2 = src_sh[src_sh.index("in_dir_as_service() {"):src_sh.index("validate_json() {")]
         script = 'SKIP_SYSTEM=1; DROP_FORCE=0\n' + helpers + helpers2 + fn + 'validate_sqlite "$1"\n'
         r = subprocess.run(["bash", "-c", script, "x", snap], capture_output=True, text=True, timeout=60, check=False)

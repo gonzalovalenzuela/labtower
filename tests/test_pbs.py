@@ -200,7 +200,6 @@ class Wiring(unittest.TestCase):
     def test_backups_and_rules(self):
         for f in ("scripts/teleporter.sh", "debian/preinst", "debian/prerm"):
             self.assertIn("proxmox-monitor/pbs.json", (ROOT / f).read_text(), f)
-        self.assertIn("*pbs.json", (ROOT / "scripts/teleporter.sh").read_text())
         ov = support.load("overview/server.py")
         self.assertIn("pve_pbs", ov.RULE_METRICS)
         self.assertEqual(ov.rule_module("pve_pbs"), "pve")

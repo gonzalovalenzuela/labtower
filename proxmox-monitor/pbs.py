@@ -116,8 +116,10 @@ def parse_groups(snaps):
 def _natural(s):
     return [(0, int(p), "") if p.isdigit() else (1, 0, p.lower()) for p in re.split(r"(\d+)", s) if p]
 
-# Avisos de un PBS: datastore lleno, trabajo con error y grupos con verificación fallida.
-# EN: Alerts of a PBS: full datastore, job with an error and groups with a failed verification.
+# Avisos de un PBS: datastore lleno, trabajo con error y grupos cuyo último snapshot falló la verificación (los fallidos antiguos se ven en
+# la tabla de grupos, pero no avisan: el aviso se va apenas el último verifica bien).
+# EN: Alerts of a PBS: full datastore, job with an error and groups whose newest snapshot failed verification (older failed ones show in the
+#     groups table but raise no alert: the alert clears as soon as the newest one verifies fine).
 def alerts(datastores, jobs, groups):
     out = []
     for d in datastores or []:
@@ -129,7 +131,7 @@ def alerts(datastores, jobs, groups):
             out.append({"type": "pbs_job", "lv": "crit", "id": f"{j['kind']}:{j['id']}", "kind": j["kind"], "name": j["id"],
                         "err": _s(j.get("result"), 80)})
     for gr in groups or []:
-        if gr.get("failed"):
+        if gr.get("verify") == "failed":
             who = f"{gr['type']}/{gr['id']}"
             out.append({"type": "pbs_verify", "lv": "crit", "id": f"{gr['store']}:{gr['ns']}:{who}", "name": who,
                         "store": gr["store"], "n": gr["failed"]})

@@ -286,12 +286,6 @@ as_owner() {  # <user> cmd…
   if [ "$u" = "-" ] || [ "$(id -u)" != "0" ] || { [ "$SKIP_SYSTEM" = "1" ] && [ "$DROP_FORCE" != "1" ]; }; then "$@"
   else runuser -u "$u" -- "$@"; fi
 }
-is_secret() {
-  case "$1" in
-    *users.json|*sessions.json|*config.json|*clusters.json|*pbs.json|*nas.json|*dns.json|*vpn.json|*uptime.json|*servers.json|*upsd.users|*upsmon.conf) return 0;;
-  esac
-  return 1
-}
 
 # ── validators ────────────────────────────────────────────────────────────────
 # ES: Validadores: JSON bien formado, base SQLite íntegra (devuelve la cantidad de filas) y que users.json tenga al menos un usuario (si no, restaurarlo dejaría fuera a todos).

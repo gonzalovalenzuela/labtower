@@ -172,7 +172,11 @@ class MacProfiles(unittest.TestCase):
             adm = support.make_user("macprof_adm", ADMIN)
             st, _ = srv.call("POST", "/api/hosts/update", {"ip": "192.0.2.60", "alias": "NAS", "group": "Rack"}, token=adm, headers=hdr)
             h = m.load_hosts(); self.assertEqual(st, 200)
-            self.assertEqual([(h[ip]["alias"], h[ip]["group"]) for ip in ("192.0.2.60", "192.0.2.61")], [("NAS", "Rack")] * 2)
+            # La MAC está en dos IP conectadas a la vez (MAC-NAT, proxy ARP): lo editado se queda en esa IP. / EN: shared MAC: stays per IP.
+            self.assertEqual((h["192.0.2.60"]["alias"], h["192.0.2.60"]["group"], h["192.0.2.61"].get("alias", "")), ("NAS", "Rack", ""))
+            self.assertEqual(m.auth.read_json(m.MACS_FILE, {}, dict), {})
+            h["192.0.2.61"]["online"] = False; m.save_hosts(h)                                         # now one IP: the edit follows the MAC
+            st, _ = srv.call("POST", "/api/hosts/update", {"ip": "192.0.2.60", "alias": "NAS", "group": "Rack"}, token=adm, headers=hdr)
             self.assertEqual(m.auth.read_json(m.MACS_FILE, {}, dict)["aabbcc000001"], {"alias": "NAS", "group": "Rack"})
             st, _ = srv.call("POST", "/api/hosts/update", {"ip": "192.0.2.62", "alias": "Lab"}, token=adm, headers=hdr)
             self.assertEqual((st, m.load_hosts()["192.0.2.62"]["alias"]), (200, "Lab"))                # no MAC: per IP

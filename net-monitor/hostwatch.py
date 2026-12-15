@@ -174,15 +174,28 @@ def same_device(existing, result):
     a, b = _mac((existing or {}).get("mac")), _mac((result or {}).get("mac"))
     return not a or not b or a == b
 
+def shared_macs(hosts):
+    """ES: MAC que responden a la vez en dos o más IP (repetidor Wi-Fi con MAC-NAT, proxy ARP, varias IP en una tarjeta). Esas MAC no
+    identifican a un solo equipo: lo editado a mano se queda por IP.
+    EN: MACs answering on two or more IPs at once (Wi-Fi repeater with MAC-NAT, proxy ARP, several IPs on one NIC). Those MACs do not
+    identify a single device: what was edited by hand stays per IP."""
+    seen, out = set(), set()
+    for h in hosts.values():
+        k = _mac(h.get("mac")) if isinstance(h, dict) and h.get("online") else ""
+        if k: (out if k in seen else seen).add(k)
+    return out
+
 def sync_profiles(hosts, profiles):
     """ES: 1) adopta como perfil lo editado a mano de las MAC que aún no tienen uno (el equipo conectado o el visto más recientemente);
     2) aplica el perfil a todas las IP con esa MAC; 3) una IP desconectada cuya MAC responde en otra IP pierde el alias (el equipo se
     cambió de IP). Devuelve True si agregó perfiles (hay que guardar macs.json).
     EN: 1) adopts as profile what was edited by hand for MACs that still have none (the online device or the most recently seen);
     2) applies the profile to every IP with that MAC; 3) an offline IP whose MAC answers on another IP loses the alias (the device
-    moved). Returns True when it added profiles (macs.json must be saved)."""
+    moved). Returns True when it added profiles (macs.json must be saved). MACs shared by several online IPs are left alone.
+    ES: las MAC compartidas por varias IP conectadas no se tocan."""
+    shared = shared_macs(hosts)
     rows = [(_mac(h.get("mac")), h) for h in hosts.values() if isinstance(h, dict)]
-    rows = [(k, h) for k, h in rows if k]
+    rows = [(k, h) for k, h in rows if k and k not in shared]
     added = False
     best = {}
     for k, h in rows:
@@ -198,10 +211,18 @@ def sync_profiles(hosts, profiles):
         if not h.get("online") and k in online: h["alias"] = ""
     return added
 
-def set_profile(profiles, h):
-    """ES: guarda lo editado a mano del equipo bajo su MAC; False si no tiene MAC (sigue por IP).
-    EN: keeps what was edited by hand on the device under its MAC; False when it has no MAC (stays per IP)."""
+def set_profile(profiles, h, hosts=None):
+    """ES: guarda lo editado a mano del equipo bajo su MAC; False si no tiene MAC o si la MAC está en varias IP conectadas (sigue por IP).
+    EN: keeps what was edited by hand on the device under its MAC; False when it has no MAC or the MAC is on several online IPs (stays per IP)."""
     k = _mac(h.get("mac"))
-    if not k or (k not in profiles and len(profiles) >= PROFILES_MAX): return False
+    if not k or k in shared_macs(hosts or {}) or (k not in profiles and len(profiles) >= PROFILES_MAX): return False
     profiles[k] = profile_of(h)
+    return True
+
+def drop_profile(profiles, hosts, mac):
+    """ES: al eliminar un equipo se olvida lo guardado para su MAC, salvo que otra IP de la lista la tenga. True si borró algo.
+    EN: when a device is deleted, what was kept for its MAC is forgotten, unless another IP in the list has it. True when something was removed."""
+    k = _mac(mac)
+    if not k or k not in profiles or any(isinstance(h, dict) and _mac(h.get("mac")) == k for h in hosts.values()): return False
+    del profiles[k]
     return True

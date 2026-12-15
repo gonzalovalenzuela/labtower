@@ -1397,8 +1397,6 @@ def run_scan(network: str | None = None, single_ip: str | None = None):
                             # Lo editado a mano y las marcas de este módulo sobreviven al escaneo
                             for k in ("group", "known", "watch", "mac_prev", "mac_changed", "macs_seen"):
                                 if k in existing and k not in result and (inherit or k != "group"): result[k] = existing[k]
-                            prof = mac_profiles().get(hw._mac(result.get("mac")))
-                            if prof: hw.apply_profile(result, prof)
                             result["ports_seen"], newp = hw.port_news(existing, result)
                             if existing and not first_inventory:
                                 mc = hw.mac_change(existing, result)
@@ -2063,7 +2061,7 @@ class H(auth.Audited, BaseHTTPRequestHandler):
                         return self._json(400, {"error": "Invalid group name"})
                     h["group"] = grp
                 # Con MAC conocida, lo editado se guarda por MAC y se aplica a todas sus IP. / EN: With a known MAC, the edit is kept per MAC and applied to all its IPs.
-                if any(k in body for k in ("alias", "os", "device_type", "group")) and hw.set_profile(mac_profiles(), h):
+                if any(k in body for k in ("alias", "os", "device_type", "group")) and hw.set_profile(mac_profiles(), h, hosts):
                     hw.sync_profiles(hosts, mac_profiles()); save_profiles()
                 save_hosts(hosts)
             self._json(200, {"ok": True})
@@ -2111,7 +2109,11 @@ class H(auth.Audited, BaseHTTPRequestHandler):
             ip = str(body.get("ip") or "").strip()
             with _hosts_lock:
                 hosts = _live_hosts if _live_hosts is not None else load_hosts()
-                if ip in hosts: del hosts[ip]; save_hosts(hosts)
+                if ip in hosts:
+                    old = hosts.pop(ip)
+                    save_hosts(hosts)
+                    # Se olvida también lo guardado para su MAC: si vuelve, aparece sin alias. / EN: Its MAC profile goes too: if it returns, it has no alias.
+                    if isinstance(old, dict) and hw.drop_profile(mac_profiles(), hosts, old.get("mac")): save_profiles()
             self._json(200, {"ok": True})
 
         else:
