@@ -1,5 +1,23 @@
 # Changelog
 
+## 2.1.10k — 2026-12-15
+
+### Net Monitor
+- **Cambio:** si una MAC está en dos o más IP conectadas a la vez (por ejemplo, detrás de un repetidor), el alias, el grupo, el tipo y el SO se guardan por IP y no se copian entre ellas.
+- **Corrección:** al eliminar un equipo se borra también lo guardado para su MAC, salvo que otra IP de la lista la tenga.
+
+### Overview
+- **Corrección:** una regla de alerta activa se cierra si el equipo deja de enviar lecturas durante 3 revisiones seguidas. En la línea de tiempo queda «Regla de alerta cerrada, sin datos».
+
+### Proxmox Monitor (PBS)
+- **Cambio:** el aviso de verificación aparece solo si falló el snapshot más reciente del grupo. Los fallidos antiguos siguen en la tabla de grupos.
+
+### Uptime
+- **Corrección:** al seguir redirecciones, todos los saltos comparten el mismo plazo; el chequeo no dura más que el timeout.
+
+### DNS Monitor
+- **Corrección:** en DoH, el socket se cierra si falla la conexión TLS.
+
 ## 2.1.10j — 2026-12-06
 
 ### Gráficos
