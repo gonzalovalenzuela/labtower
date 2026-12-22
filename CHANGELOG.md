@@ -1,5 +1,13 @@
 # Changelog
 
+## 2.1.10l — 2026-12-22
+
+### Net Monitor
+- **Nuevo:** botón «Actualizar OUI» junto a la tabla de equipos (solo administradores), para descargar la base de fabricantes sin entrar a Configuración.
+
+### Switch Monitor
+- **Arreglo:** la topología dibujaba enlaces a switches que no están conectados directamente (A─B─C se veía también como A─C). Ahora cada puerto se une solo con su vecino directo.
+
 ## 2.1.10k — 2026-12-15
 
 ### Net Monitor
