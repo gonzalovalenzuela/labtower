@@ -1,5 +1,75 @@
 # Changelog
 
+## 2.1.11 — 2026-12-22
+
+### Pausar alarmas
+- **Nuevo:** botón «Pausar alarmas» en cada módulo (UPS, Net, Proxmox, NAS, DNS, WAN, VPN y Uptime), en su tarjeta del Resumen y arriba en su página. Solo lo ve el administrador del módulo.
+- **Nuevo:** se elige 1 hora, 4 horas, 24 horas o hasta reanudar; al vencer el plazo se reanuda sola.
+- **Nuevo:** el módulo sigue leyendo y su página muestra los datos, pero sus avisos no aparecen en el Resumen ni en las reglas, no anota eventos y cuenta como OK en `/api/health` y en `labtower-health`. Su tarjeta, el menú y la página de inicio muestran «En pausa».
+- **Nuevo:** pausas programadas por módulo: día de la semana, hora y duración (por ejemplo, el respaldo de cada domingo). Si se reanuda a mano durante la ventana, esa vez no se vuelve a pausar.
+- **Nuevo:** pausar y reanudar quedan en la auditoría.
+
+### Resumen
+- **Nuevo:** las reglas de alerta se revisan en el servidor cada minuto, aunque nadie tenga el panel abierto. Si una se cumple 3 lecturas seguidas queda en la línea de tiempo, y también cuando deja de cumplirse.
+- **Nuevo:** una regla activa se cierra si el equipo deja de enviar lecturas durante 3 revisiones seguidas («Regla de alerta cerrada, sin datos»).
+- **Nuevo:** la tarjeta de Proxmox muestra los PBS y sus avisos, y hay una métrica «Uso de datastore PBS» en las reglas.
+
+### Gráficos
+- **Nuevo:** cada gráfico marca el registro más alto (▲) y el más bajo (▼) de cada serie en el rango elegido, con una línea bajo el gráfico con su valor, fecha y hora.
+
+### UPS Monitor
+- **Nuevo:** resumen mensual de cortes (cantidad y tiempo total) con la lista de cada mes.
+- **Nuevo:** consumo en kWh por día y por mes, calculado con la potencia del UPS, y su costo según el precio por kWh que se ingrese.
+
+### Net Monitor
+- **Nuevo:** columna «Switch / puerto» con el puerto de acceso de cada equipo, según las tablas MAC de los switches. Sin switches configurados, la columna no aparece.
+- **Nuevo:** botón «Actualizar OUI» junto a la tabla de equipos (solo administradores) para descargar la base de fabricantes sin entrar a Configuración.
+- **Cambio:** el alias, el tipo, el SO y el grupo quedan asociados a la MAC y no a la IP. Si un equipo cambia de IP, los conserva. Si una MAC está en dos o más IP conectadas a la vez (por ejemplo, detrás de un repetidor), se guardan por IP.
+- **Arreglo:** al eliminar un equipo se borra también lo guardado para su MAC, salvo que otra IP de la lista la tenga.
+
+### Switch Monitor
+- **Arreglo:** la topología dibujaba enlaces a switches que no están conectados directamente (A─B─C se veía también como A─C). Ahora cada puerto se une solo con su vecino directo.
+
+### AP Monitor
+- **Nuevo:** Ubiquiti UniFi, por el controlador UniFi Network (UniFi OS o el controlador clásico) o solo ping. Una entrada trae todos los AP del sitio con radios, uso del canal, SSID, enlace mesh y clientes Wi-Fi. Sin «Verificar TLS», la huella del certificado se fija en la primera lectura.
+- **Cambio:** el ancho del canal de Instant On se muestra como «80 MHz».
+
+### Proxmox Monitor
+- **Nuevo:** Proxmox Backup Server como entrada propia (puerto 8007, token con rol Audit sobre `/`): estado, datastores (uso, deduplicación y fecha estimada de lleno), trabajos de GC, verificación, poda y sincronización, y grupos de respaldo.
+- **Nuevo:** avisos de PBS por datastore al 80 % / 90 %, trabajo fallido, último snapshot con verificación fallida y PBS sin conexión.
+- **Nuevo:** lista de snapshots de VMs y CTs con aviso para los que tienen más de 30 días. El plazo se cambia en la misma sección.
+- **Cambio:** en el diálogo para agregar un cluster o PBS, el campo Host / IP es más ancho.
+
+### NAS Monitor
+- **Nuevo:** aviso cuando suben los sectores reasignados, pendientes o incorregibles de un disco (Synology por SNMP y OpenMediaVault). El aviso dura 7 días.
+- **Arreglo:** después de actualizar DSM, el aviso «no se pudo leer el certificado» quedaba hasta una hora. Ahora se relee apenas el NAS vuelve.
+- **Arreglo:** un equipo en su primera lectura («Conectando…») no mostraba Pausar, Editar ni Eliminar (también en DNS Monitor).
+- **Arreglo:** decía «Leyendo el NAS por SNMP» también en TrueNAS y OpenMediaVault.
+
+### DNS Monitor
+- **Nuevo:** los upstreams DoT y DoH se miden de verdad (conexión TLS y consulta), con el certificado validado contra el nombre del servidor.
+- **Nuevo:** los clientes principales muestran el nombre que tienen en Net Monitor o UPS.
+- **Nuevo:** con dos o más servidores DNS, se comparan las listas de bloqueo, los upstreams y los registros locales, con aviso si difieren.
+- **Cambio:** los upstreams que ya no están configurados aparecen atenuados, no se miden y no avisan.
+
+### VPN Monitor
+- **Nuevo:** Pritunl, leído por SSH con una consulta fija de solo lectura a su MongoDB (`mongosh`). Sirve con la versión gratuita. La llave SSH queda limitada a ese comando; nunca lee llaves, PIN ni secretos OTP.
+- **Nuevo:** al pasar el ratón (o tocar) la IP pública de un cliente se ven su nombre inverso, el proveedor y ASN, la red (RDAP) y la ubicación aproximada. Cada resultado se guarda 7 días.
+- **Arreglo:** la ayuda de OpenVPN indicaba `status <archivo> 2` para el formato 2; el formato va en `status-version 2`.
+
+### Uptime Monitor
+- **Nuevo:** monitores de ping (ICMP) y de vencimiento de dominio (RDAP, y whois si RDAP no responde), con aviso a 30 días y crítico a 7.
+- **Nuevo:** en HTTP, opción «palabra que no debe aparecer» y opción para seguir redirecciones, con un solo plazo para todos los saltos.
+- **Nuevo:** botón ⏸ / ▶ en cada fila para pausar o reanudar. Solo administradores.
+
+### Seguridad
+- **Nuevo:** la auditoría registra los cambios de configuración y las acciones hechas en cada módulo, no solo en el panel de administración.
+- **Nuevo:** opción para exigir 2FA a los administradores de cualquier módulo.
+
+### Paquete
+- **Cambio:** `whois` pasa a las dependencias.
+- **Cambio:** el respaldo incluye `pbs.json`, las pausas programadas, la política de 2FA, el precio de la energía, el historial de sectores y los alias por MAC.
+
 ## 2.1.10l — 2026-12-22
 
 ### Net Monitor

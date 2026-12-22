@@ -2,6 +2,76 @@
 
 English version of the release notes, from 2.0 on. The full history, including development builds, is in [CHANGELOG.md](CHANGELOG.md) (Spanish).
 
+## 2.1.11 — 2026-12-22
+
+### Pause alarms
+- **New:** "Pause alarms" button in every module (UPS, Net, Proxmox, NAS, DNS, WAN, VPN and Uptime), on its Overview card and at the top of its page. Only the module's administrator sees it.
+- **New:** choose 1 hour, 4 hours, 24 hours or until resumed; when the time is up it resumes on its own.
+- **New:** the module keeps reading and its page shows the data, but its alerts do not show in the Overview or the rules, it logs no events and counts as OK in `/api/health` and `labtower-health`. Its card, the menu and the home page show "Paused".
+- **New:** scheduled pauses per module: weekday, time and duration (for example, every Sunday's backup). If resumed by hand during the window, it is not paused again that time.
+- **New:** pausing and resuming are recorded in the audit log.
+
+### Overview
+- **New:** alert rules are checked on the server every minute, even with nobody on the panel. A rule met 3 readings in a row goes on the timeline, and so does its end.
+- **New:** an active rule closes if the device stops sending readings for 3 checks in a row ("Alert rule closed, no data").
+- **New:** the Proxmox card shows the PBS servers and their alerts, and the rules have a "PBS datastore usage" metric.
+
+### Charts
+- **New:** each chart marks the highest (▲) and lowest (▼) reading of each series in the chosen range, with a line below the chart showing its value, date and time.
+
+### UPS Monitor
+- **New:** monthly outage summary (count and total time) with each month's list.
+- **New:** energy use in kWh per day and per month, worked out from the UPS power, and its cost at the price per kWh you enter.
+
+### Net Monitor
+- **New:** "Switch / port" column with each device's access port, from the switches' MAC tables. Without switches configured, the column is hidden.
+- **New:** "Update OUI" button next to the hosts table (administrators only) to download the vendor database without opening Settings.
+- **Change:** alias, type, OS and group are tied to the MAC, not the IP. A device that changes IP keeps them. If a MAC is on two or more online IPs at once (for example, behind a repeater), they are kept per IP.
+- **Fix:** deleting a device also deletes what was saved for its MAC, unless another IP in the list has it.
+
+### Switch Monitor
+- **Fix:** the topology drew links to switches that are not directly connected (A─B─C also showed as A─C). Each port now links only to its direct neighbour.
+
+### AP Monitor
+- **New:** Ubiquiti UniFi, through the UniFi Network controller (UniFi OS or the classic controller) or ping only. One entry brings every AP of the site with radios, channel use, SSIDs, mesh link and Wi-Fi clients. Without "Verify TLS", the certificate fingerprint is pinned on the first read.
+- **Change:** Instant On channel width shows as "80 MHz".
+
+### Proxmox Monitor
+- **New:** Proxmox Backup Server as its own entry (port 8007, token with the Audit role on `/`): status, datastores (usage, deduplication and estimated full date), GC, verify, prune and sync jobs, and backup groups.
+- **New:** PBS alerts per datastore at 80 % / 90 %, failed job, newest snapshot failing verification and PBS offline.
+- **New:** list of VM and CT snapshots, with an alert for those older than 30 days. The limit is changed in the same section.
+- **Change:** in the dialog to add a cluster or PBS, the Host / IP field is wider.
+
+### NAS Monitor
+- **New:** alert when a disk's reallocated, pending or uncorrectable sectors go up (Synology over SNMP and OpenMediaVault). The alert lasts 7 days.
+- **Fix:** after a DSM update, the "could not read the certificate" alert stayed for up to an hour. It is now re-read as soon as the NAS is back.
+- **Fix:** a device on its first read ("Connecting…") did not show Pause, Edit or Delete (also in DNS Monitor).
+- **Fix:** it said "Reading the NAS over SNMP" for TrueNAS and OpenMediaVault too.
+
+### DNS Monitor
+- **New:** DoT and DoH upstreams are really measured (TLS connection and query), with the certificate checked against the server name.
+- **New:** top clients show their name from Net Monitor or UPS.
+- **New:** with two or more DNS servers, blocklists, upstreams and local records are compared, with an alert if they differ.
+- **Change:** upstreams no longer configured show dimmed, are not measured and do not alert.
+
+### VPN Monitor
+- **New:** Pritunl, read over SSH with a fixed read-only query to its MongoDB (`mongosh`). Works with the free version. The SSH key is limited to that command; it never reads keys, PINs or OTP secrets.
+- **New:** hovering (or tapping) a client's public IP shows its reverse name, provider and ASN, network (RDAP) and approximate location. Each result is kept for 7 days.
+- **Fix:** the OpenVPN help said `status <file> 2` for format 2; the format goes in `status-version 2`.
+
+### Uptime Monitor
+- **New:** ping (ICMP) and domain expiry monitors (RDAP, and whois if RDAP does not answer), warning at 30 days and critical at 7.
+- **New:** for HTTP, a "word that must not appear" option and an option to follow redirects, with one time limit for all hops.
+- **New:** ⏸ / ▶ button on each row to pause or resume. Administrators only.
+
+### Security
+- **New:** the audit log records configuration changes and actions in every module, not only in the admin panel.
+- **New:** option to require 2FA for administrators of any module.
+
+### Package
+- **Change:** `whois` is now a dependency.
+- **Change:** the backup includes `pbs.json`, scheduled pauses, the 2FA policy, the energy price, the sector history and the per-MAC aliases.
+
 ## 2.1.10 — 2026-11-20
 
 ### Pausing devices
