@@ -32,7 +32,7 @@ unrev:'Unreviewed',unrevMsg:(n,names,more)=>`${n} device${n>1?'s':''} not review
     uptimeEmpty:'No events recorded yet',uptimeStats:(h,d)=>`${h} monitored · ${d} outage${d!==1?'s':''}`,
     availHistory:'Availability history',
     chartMonitoring:'Monitoring — data will appear after several scans',
-    snmpTitle:'SNMP source',snmpDesc:'Reads the ARP table of a switch or router to get MAC addresses (and vendor) for hosts the server cannot see directly. Requires the snmp package on the server.',snmpMissing:'snmpwalk is not installed — run: apt install snmp',snmpEnable:'Use SNMP during scans',snmpHost:'Switch / router IP',snmpPort:'Port',snmpVersion:'Version',snmpTimeout:'Timeout (s)',snmpCommunity:'Community',snmpUser:'Username',snmpLevel:'Security level',snmpAuthProto:'Auth',snmpAuthPass:'Auth password',snmpPrivProto:'Privacy',snmpPrivPass:'Privacy password',snmpTest:'Test',snmpTesting:'Testing…',snmpSaved:'SNMP settings saved',snmpEntries:'ARP entries found',snmpKeep:'unchanged',snmpLast:'Last scan',ouiTitle:'MAC vendor database',ouiDesc:'Wireshark manuf list, downloaded weekly (ieee-data is used as fallback).',ouiAuto:'Update weekly',ouiUpdate:'Update now',ouiUpdating:'Downloading…',ouiPrefixes:'prefixes',ouiNever:'not downloaded yet',ouiDone:'Vendor database updated',osUnknown:'Unknown',colType:'Type',deviceTypes:'Device type',editDevice:'Edit device',fieldType:'Device type',fieldOs:'Operating system',autoDetect:'Auto-detect',saved:'Device updated',tComputer:'Computer',tRouter:'Router',tSwitch:'Switch',tAp:'Access point',tStorage:'Storage / NAS',tPhone:'Phone',tTv:'TV',tCamera:'Camera',tAppliance:'Appliance',tPrinter:'Printer',tTablet:'Tablet',tConsole:'Game Console',tServer:'Server',tVoip:'IP Phone',tUps:'UPS',tSpeaker:'Smart Speaker',tOther:'Other',newDevice:'NEW',delHost:'Delete host',delConfirm:(n,ip)=>`Delete "${n}" (${ip}) from Net Monitor?\n\nIf it is still connected, the next scan will discover it again.`,delDone:'Host deleted',
+    snmpTitle:'SNMP source',snmpDesc:'Reads the ARP table of a switch or router to get MAC addresses (and vendor) for hosts the server cannot see directly. Requires the snmp package on the server.',snmpMissing:'snmpwalk is not installed — run: apt install snmp',snmpEnable:'Use SNMP during scans',snmpHost:'Switch / router IP',snmpPort:'Port',snmpVersion:'Version',snmpTimeout:'Timeout (s)',snmpCommunity:'Community',snmpUser:'Username',snmpLevel:'Security level',snmpAuthProto:'Auth',snmpAuthPass:'Auth password',snmpPrivProto:'Privacy',snmpPrivPass:'Privacy password',snmpTest:'Test',snmpTesting:'Testing…',snmpSaved:'SNMP settings saved',snmpEntries:'ARP entries found',snmpKeep:'unchanged',snmpLast:'Last scan',ouiTitle:'MAC vendor database',ouiDesc:'Wireshark manuf list, downloaded weekly (ieee-data is used as fallback).',ouiAuto:'Update weekly',ouiUpdate:'Update now',ouiTblBtn:'Update OUI',ouiUpdating:'Downloading…',ouiPrefixes:'prefixes',ouiNever:'not downloaded yet',ouiDone:'Vendor database updated',osUnknown:'Unknown',colType:'Type',deviceTypes:'Device type',editDevice:'Edit device',fieldType:'Device type',fieldOs:'Operating system',autoDetect:'Auto-detect',saved:'Device updated',tComputer:'Computer',tRouter:'Router',tSwitch:'Switch',tAp:'Access point',tStorage:'Storage / NAS',tPhone:'Phone',tTv:'TV',tCamera:'Camera',tAppliance:'Appliance',tPrinter:'Printer',tTablet:'Tablet',tConsole:'Game Console',tServer:'Server',tVoip:'IP Phone',tUps:'UPS',tSpeaker:'Smart Speaker',tOther:'Other',newDevice:'NEW',delHost:'Delete host',delConfirm:(n,ip)=>`Delete "${n}" (${ip}) from Net Monitor?\n\nIf it is still connected, the next scan will discover it again.`,delDone:'Host deleted',
     newDeviceMsg:(n,names,more)=>`${n} new device${n>1?'s':''} detected: ${names}${more?' and more':''}`,
     osEditTitle:'Edit OS',unitSec:'sec',titleSeconds:'Seconds',titleMinutes:'Minutes',titleLogout:'Sign out',titleDrag:'Drag',every:'every',manual:'manual',autoOff:'disabled (manual)',detailInfo:'Information',seen:'Seen',discovered:'Discovered',noOpenPortsDetected:'No open ports detected',ago:x=>x+' ago',},
   es:{loginTitle:'Iniciar sesión',loginSub:'Ingresa tus credenciales para continuar.',
@@ -68,7 +68,7 @@ unrev:'Sin revisar',unrevMsg:(n,names,more)=>`${n} equipo${n>1?'s':''} sin revis
     uptimeEmpty:'Sin eventos registrados aún',uptimeStats:(h,d)=>`${h} monitoreado · ${d} caída${d!==1?'s':''}`,
     availHistory:'Historial de disponibilidad',
     chartMonitoring:'Monitoreando — los datos aparecerán tras varios escaneos',
-    snmpTitle:'Fuente SNMP',snmpDesc:'Lee la tabla ARP de un switch o router para obtener MAC (y fabricante) de equipos que el servidor no ve directamente. Requiere el paquete snmp en el servidor.',snmpMissing:'snmpwalk no está instalado — ejecuta: apt install snmp',snmpEnable:'Usar SNMP en los escaneos',snmpHost:'IP del switch / router',snmpPort:'Puerto',snmpVersion:'Versión',snmpTimeout:'Tiempo de espera (s)',snmpCommunity:'Comunidad',snmpUser:'Usuario',snmpLevel:'Nivel de seguridad',snmpAuthProto:'Auth',snmpAuthPass:'Password auth',snmpPrivProto:'Privacidad',snmpPrivPass:'Password privacidad',snmpTest:'Probar',snmpTesting:'Probando…',snmpSaved:'Configuración SNMP guardada',snmpEntries:'entradas ARP encontradas',snmpKeep:'sin cambios',snmpLast:'Último escaneo',ouiTitle:'Base de datos de vendors MAC',ouiDesc:'Lista manuf de Wireshark, descargada cada semana (ieee-data como respaldo).',ouiAuto:'Actualizar cada semana',ouiUpdate:'Actualizar ahora',ouiUpdating:'Descargando…',ouiPrefixes:'prefijos',ouiNever:'aún no descargada',ouiDone:'Base de vendors actualizada',osUnknown:'Desconocido',colType:'Tipo',deviceTypes:'Tipo de dispositivo',editDevice:'Editar dispositivo',fieldType:'Tipo de dispositivo',fieldOs:'Sistema operativo',autoDetect:'Detección automática',saved:'Dispositivo actualizado',tComputer:'Equipo',tRouter:'Router',tSwitch:'Switch',tAp:'Punto de acceso',tStorage:'Almacenamiento / NAS',tPhone:'Teléfono',tTv:'TV',tCamera:'Cámara',tAppliance:'Electrodoméstico',tPrinter:'Impresora',tTablet:'Tablet',tConsole:'Consola de juegos',tServer:'Servidor',tVoip:'Teléfono IP',tUps:'UPS',tSpeaker:'Altavoz inteligente',tOther:'Otro',newDevice:'NUEVO',delHost:'Eliminar equipo',delConfirm:(n,ip)=>`¿Eliminar "${n}" (${ip}) de Net Monitor?\n\nSi sigue conectado, el próximo escaneo lo volverá a descubrir.`,delDone:'Equipo eliminado',
+    snmpTitle:'Fuente SNMP',snmpDesc:'Lee la tabla ARP de un switch o router para obtener MAC (y fabricante) de equipos que el servidor no ve directamente. Requiere el paquete snmp en el servidor.',snmpMissing:'snmpwalk no está instalado — ejecuta: apt install snmp',snmpEnable:'Usar SNMP en los escaneos',snmpHost:'IP del switch / router',snmpPort:'Puerto',snmpVersion:'Versión',snmpTimeout:'Tiempo de espera (s)',snmpCommunity:'Comunidad',snmpUser:'Usuario',snmpLevel:'Nivel de seguridad',snmpAuthProto:'Auth',snmpAuthPass:'Password auth',snmpPrivProto:'Privacidad',snmpPrivPass:'Password privacidad',snmpTest:'Probar',snmpTesting:'Probando…',snmpSaved:'Configuración SNMP guardada',snmpEntries:'entradas ARP encontradas',snmpKeep:'sin cambios',snmpLast:'Último escaneo',ouiTitle:'Base de datos de vendors MAC',ouiDesc:'Lista manuf de Wireshark, descargada cada semana (ieee-data como respaldo).',ouiAuto:'Actualizar cada semana',ouiUpdate:'Actualizar ahora',ouiTblBtn:'Actualizar OUI',ouiUpdating:'Descargando…',ouiPrefixes:'prefijos',ouiNever:'aún no descargada',ouiDone:'Base de vendors actualizada',osUnknown:'Desconocido',colType:'Tipo',deviceTypes:'Tipo de dispositivo',editDevice:'Editar dispositivo',fieldType:'Tipo de dispositivo',fieldOs:'Sistema operativo',autoDetect:'Detección automática',saved:'Dispositivo actualizado',tComputer:'Equipo',tRouter:'Router',tSwitch:'Switch',tAp:'Punto de acceso',tStorage:'Almacenamiento / NAS',tPhone:'Teléfono',tTv:'TV',tCamera:'Cámara',tAppliance:'Electrodoméstico',tPrinter:'Impresora',tTablet:'Tablet',tConsole:'Consola de juegos',tServer:'Servidor',tVoip:'Teléfono IP',tUps:'UPS',tSpeaker:'Altavoz inteligente',tOther:'Otro',newDevice:'NUEVO',delHost:'Eliminar equipo',delConfirm:(n,ip)=>`¿Eliminar "${n}" (${ip}) de Net Monitor?\n\nSi sigue conectado, el próximo escaneo lo volverá a descubrir.`,delDone:'Equipo eliminado',
     newDeviceMsg:(n,names,more)=>`${n} nuevo${n>1?'s dispositivos':'dispositivo'} detectado${n>1?'s':''}: ${names}${more?' y más':''}`,
     osEditTitle:'Editar OS',unitSec:'seg',titleSeconds:'Segundos',titleMinutes:'Minutos',titleLogout:'Cerrar sesión',titleDrag:'Arrastrar',every:'cada',manual:'manual',autoOff:'desactivado (manual)',detailInfo:'Información',seen:'Visto',discovered:'Descubierto',noOpenPortsDetected:'Sin puertos abiertos detectados',ago:x=>'hace '+x,}
 };
@@ -178,6 +178,7 @@ function applyPermissions(){
   const _permKey={readonly:'permReadonly',execute:'permExecute',admin:'permAdmin'}[ME.permissions?.net];
   document.getElementById('me-role').textContent=_permKey?t(_permKey):'—';
   const _bs=document.getElementById('btn-scan');if(_bs)_bs.style.display=canScan()?'':'none';
+  const _bo=document.getElementById('btn-oui-tbl');if(_bo)_bo.style.display=canAdmin()?'':'none';
   renderNav();
 }
 // Cierra la sesión en el servidor y recarga la página.
@@ -831,6 +832,12 @@ function snmpDot(on){
 }
 // OUI: base de fabricantes por MAC. Aquí se ve cuántos prefijos hay, se fuerza la actualización y se activa o no la actualización semanal.
 // EN: OUI: MAC-to-vendor database. Here you see how many prefixes there are, force the update and turn the weekly update on or off.
+// «Actualizar» existe en Configuración y junto a la tabla de equipos (solo admin); ambos botones se bloquean mientras descarga.
+// EN: "Update" lives in Settings and next to the hosts table (admin only); both buttons are locked while it downloads.
+const OUI_BTNS=[['btn-oui','ouiUpdate'],['btn-oui-tbl','ouiTblBtn']];
+function ouiBusy(on){
+  for(const [id,k] of OUI_BTNS){const b=document.getElementById(id);if(b){b.disabled=on;b.textContent=t(on?'ouiUpdating':k);}}
+}
 async function loadOui(){
   try{
     const r=await fetch('api/oui');const d=await r.json();if(!r.ok)return;
@@ -840,13 +847,13 @@ async function loadOui(){
   }catch(e){}
 }
 async function updateOui(){
-  const b=$sn('btn-oui');b.disabled=true;b.textContent=t('ouiUpdating');
+  ouiBusy(true);
   try{
     const r=await fetch('api/oui/update',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});
     const d=await r.json();if(!r.ok)throw new Error(d.error);
     toast(t('ouiDone'));fetchData();
   }catch(e){toast(e.message,true);}
-  finally{b.disabled=false;b.textContent=t('ouiUpdate');loadOui();}
+  finally{ouiBusy(false);loadOui();}
 }
 async function saveOuiAuto(){
   try{await fetch('api/oui',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({auto:$sn('oui-auto').checked})});}catch(e){}

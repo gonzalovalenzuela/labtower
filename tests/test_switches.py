@@ -496,6 +496,25 @@ class ManagerTests(unittest.TestCase):
         self.assertEqual((p8["flag"], p8["label"]), ("uplink", "→ NAS"))
         self.assertNotIn("loop", [al["k"] for al in zx["alerts"]])
 
+    def test_topology_keeps_only_the_direct_neighbour(self):
+        # A ─p7/p1─ B ─p9/p6─ C: el puerto 7 de A ve a B y a C, pero el enlace es solo A–B; C cuelga de B.
+        # EN: A's port 7 sees B and C, but the link is only A–B; C hangs off B.
+        a, b, c = self.add("zx310s")["id"], self.add("hc218as", "hc")["id"], self.add("c4")["id"]
+        t = 5_000_000.0
+        self.feed(a, mk_snap("zx310s", t, [mk_port(7)], mac="AA:BB:CC:DD:EE:00",
+                             macs=[{"mac": "AA:BB:CC:DD:FF:07", "port": 7, "vlan": 1}, {"mac": "AA:BB:CC:DD:CC:01", "port": 7, "vlan": 1}]))
+        self.feed(b, mk_snap("hc218as", t, [mk_port(1), mk_port(9)], mac="AA:BB:CC:DD:FF:00",
+                             macs=[{"mac": "AA:BB:CC:DD:EE:01", "port": 1, "vlan": 1}, {"mac": "AA:BB:CC:DD:CC:02", "port": 9, "vlan": 1}]))
+        self.feed(c, mk_snap("zx310s", t, [mk_port(6)], mac="AA:BB:CC:DD:CC:00",
+                             macs=[{"mac": "AA:BB:CC:DD:FF:09", "port": 6, "vlan": 1}, {"mac": "AA:BB:CC:DD:EE:02", "port": 6, "vlan": 1}]))
+        names = {self.m.cfg["switches"][i]["id"]: self.m.cfg["switches"][i]["name"] for i in range(3)}
+        pairs = {frozenset((e["a"], e["b"])) for e in self.m.state()["edges"]}
+        self.assertEqual(pairs, {frozenset((names[a], names[b])), frozenset((names[b], names[c]))})
+        # sin la tabla de C, basta la de B para saber que C está más allá / without C's table, B's is enough
+        self.feed(c, mk_snap("zx310s", t + 60, [mk_port(6)], mac="AA:BB:CC:DD:CC:00", macs=[]))
+        pairs = {frozenset((e["a"], e["b"])) for e in self.m.state()["edges"]}
+        self.assertNotIn(frozenset((names[a], names[c])), pairs)
+
     def test_history_rollup_and_range_reduction(self):
         sid = self.add()["id"]
         now = 10_000_000

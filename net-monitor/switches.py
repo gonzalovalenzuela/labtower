@@ -1273,19 +1273,43 @@ class Manager:
 
     # ---- topología / topology
     def _links_locked(self):
-        """{(switch_id, puerto): otro_switch_id}: un puerto cuya tabla MAC contiene la MAC de otro switch es un enlace entre ambos.
-        EN: A port whose MAC table holds another switch's MAC is a link between the two."""
+        """{(switch_id, puerto): otro_switch_id}: enlace directo de cada puerto que tiene la MAC de otro switch detrás.
+        Un puerto ve a todos los switches que hay más allá (A─B─C: el puerto de A ve a B y a C), así que se queda solo con el vecino
+        directo: se descarta C si otro switch del mismo puerto está entre A y C, según las tablas MAC de ellos.
+        EN: {(switch_id, port): other_switch_id}: direct link of each port that has another switch's MAC behind it.
+        A port sees every switch further on (A─B─C: A's port sees B and C), so only the direct neighbour is kept: C is dropped when
+        another switch on the same port sits between A and C, according to their own MAC tables."""
         sysmac = {}
         for sid, r in self.rec.items():
             s = r.get("snap")
             if s and s["system"].get("mac"):
                 sysmac[sid] = s["system"]["mac"]
-        out = {}
+        # seen[x][y] = puertos de x donde aparece el switch y / ports of x where switch y shows up
+        seen = {}
         for sid, r in self.rec.items():
             for m in r.get("macs") or []:
                 for other, om in sysmac.items():
                     if other != sid and _same_device(m["mac"], om):
-                        out[(sid, m["port"])] = other
+                        seen.setdefault(sid, {}).setdefault(other, set()).add(m["port"])
+        behind = {}
+        for sid, by in seen.items():
+            for other, ports in by.items():
+                for port in ports:
+                    behind.setdefault((sid, port), set()).add(other)
+
+        def between(c, a, b):
+            # c está entre a y b: c ve a a y a b por puertos distintos, o b ve a a y a c por el mismo puerto.
+            # EN: c sits between a and b: c sees a and b on different ports, or b sees a and c on the same port.
+            ca, cb = seen.get(c, {}).get(a), seen.get(c, {}).get(b)
+            if ca and cb and ca.isdisjoint(cb):
+                return True
+            ba, bc = seen.get(b, {}).get(a), seen.get(b, {}).get(c)
+            return bool(ba and bc and not ba.isdisjoint(bc))
+
+        out = {}
+        for (sid, port), cands in behind.items():
+            direct = [b for b in cands if not any(between(c, sid, b) for c in cands if c != b)]
+            out[(sid, port)] = min(direct or cands)          # determinista / deterministic
         return out
 
     def locate(self):

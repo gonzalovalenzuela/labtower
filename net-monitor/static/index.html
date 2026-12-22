@@ -141,7 +141,10 @@
     <div class="card">
       <div class="card-hd">
         <span class="card-title" data-i18n="hostsTitle">Hosts on network</span>
-        <span class="card-meta" id="host-count">—</span>
+        <span style="display:flex;align-items:center;gap:10px">
+          <span class="card-meta" id="host-count">—</span>
+          <button class="btn-scan" id="btn-oui-tbl" data-on-click="updateOui" style="display:none;padding:4px 10px;font-size:11px" data-i18n="ouiTblBtn" data-i18n-title="ouiDesc" title="Wireshark manuf list">Update OUI</button>
+        </span>
       </div>
       <div id="review-bar" style="display:none"></div>
       <div class="tbl-wrap">
